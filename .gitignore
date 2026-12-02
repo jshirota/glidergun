@@ -6,7 +6,6 @@ dist/
 wheels/
 *.egg-info
 
-.torch
 .venv
 
 tests/output/

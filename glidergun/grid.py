@@ -1,3 +1,5 @@
+from __future__ import annotations
+
 import dataclasses
 import hashlib
 import logging
@@ -30,15 +32,27 @@ from glidergun.geojson import FeatureCollection
 from glidergun.gis import add_to_map
 from glidergun.interp import Interpolation
 from glidergun.io import write_to_file
-from glidergun.literals import Basemap, BasemapUrl, ColorMap, DataType, ExtentResolution, ResamplingMethod
+from glidergun.literals import (
+    Basemap,
+    BasemapUrl,
+    ColorMap,
+    DataType,
+    ExtentResolution,
+    ResamplingMethod,
+)
 from glidergun.plot import create_histogram, create_thumbnail
 from glidergun.types import BBox, CellSize, Chart, Extent, GridCore, PointValue, Scaler
-from glidergun.utils import format_type, get_crs, get_crs_name, get_nodata_value, is_image_format, is_tile_url
+from glidergun.utils import (
+    format_type,
+    get_crs,
+    get_crs_name,
+    get_nodata_value,
+    is_image_format,
+    is_tile_url,
+)
 from glidergun.zonal import Zonal
 
 if TYPE_CHECKING:
-    from glidergun.loftr import Homography
-    from glidergun.sam import SamResult
     from glidergun.stack import Stack
 
 logger = logging.getLogger(__name__)
@@ -270,29 +284,31 @@ class Grid(GridCore, Interpolation, Focal, Zonal):
     def __invert__(self):
         return con(self, False, True)
 
-    def is_greater_than(self, n: Operand) -> "Grid":
+    def is_greater_than(self, n: Operand) -> Grid:
         return self > n
 
-    def is_less_than(self, n: Operand) -> "Grid":
+    def is_less_than(self, n: Operand) -> Grid:
         return self < n
 
-    def is_greater_than_or_equal(self, n: Operand) -> "Grid":
+    def is_greater_than_or_equal(self, n: Operand) -> Grid:
         return self >= n
 
-    def is_less_than_or_equal(self, n: Operand) -> "Grid":
+    def is_less_than_or_equal(self, n: Operand) -> Grid:
         return self <= n
 
-    def is_equal(self, n: Operand) -> "Grid":
+    def is_equal(self, n: Operand) -> Grid:
         return self == n
 
-    def is_not_equal(self, n: Operand) -> "Grid":
+    def is_not_equal(self, n: Operand) -> Grid:
         return self != n
 
     def _data(self, n: Operand, convert_to_float: bool):
         value = n.data if isinstance(n, Grid) else n
         return value * 1.0 if convert_to_float else value
 
-    def _apply(self, left: Operand, right: Operand, op: Callable, convert_to_float: bool = True):
+    def _apply(
+        self, left: Operand, right: Operand, op: Callable, convert_to_float: bool = True
+    ):
         if (
             isinstance(left, Grid)
             and isinstance(right, Grid)
@@ -300,17 +316,22 @@ class Grid(GridCore, Interpolation, Focal, Zonal):
         ):
             l_adjusted, r_adjusted = standardize(left, right)
             return l_adjusted.local(
-                op(self._data(l_adjusted, convert_to_float), self._data(r_adjusted, convert_to_float))
+                op(
+                    self._data(l_adjusted, convert_to_float),
+                    self._data(r_adjusted, convert_to_float),
+                )
             )
 
-        return self.local(op(self._data(left, convert_to_float), self._data(right, convert_to_float)))
+        return self.local(
+            op(self._data(left, convert_to_float), self._data(right, convert_to_float))
+        )
 
-    def local(self, func: Callable[[ndarray], ndarray] | ndarray) -> "Grid":
+    def local(self, func: Callable[[ndarray], ndarray] | ndarray) -> Grid:
         """Applies a numpy function to the data and returns a new Grid."""
         data = func if isinstance(func, ndarray) else func(self.data)
         return from_ndarray(data, self.transform, crs=self.crs)
 
-    def mosaic(self, *grids: "Grid", blend: bool = False) -> "Grid":
+    def mosaic(self, *grids: Grid, blend: bool = False) -> Grid:
         """Creates a mosaic of multiple grids blending overlaps."""
         grids_adjusted = standardize(self, *grids, extent="union")
         result = grids_adjusted[0]
@@ -328,103 +349,62 @@ class Grid(GridCore, Interpolation, Focal, Zonal):
             result = con(i, result * (dy / d) + g * (dx / d), result.coalesce(g))
         return result
 
-    def calibrate(self, other: "Grid") -> "Grid":
+    def calibrate(self, other: Grid) -> Grid:
         """Calibrates another grid to this grid's mean and standard deviation."""
         g1, g2 = standardize(self, other)
         xor = g1.is_nan() | g2.is_nan()
         g1, g2 = g1.set_nan(xor), g2.set_nan(xor)
         return other * (g1.std / g2.std) + g1.mean - g2.mean * (g1.std / g2.std)
 
-    def is_nan(self) -> "Grid":
+    def is_nan(self) -> Grid:
         """Returns a boolean grid where True indicates NaN cells."""
         return self.local(np.isnan)
 
-    def abs(self) -> "Grid":
+    def abs(self) -> Grid:
         """Returns a grid with the absolute value."""
         return self.local(np.abs)
 
-    def sin(self) -> "Grid":
+    def sin(self) -> Grid:
         """Returns a grid with the sine (radians)."""
         return self.local(np.sin)
 
-    def cos(self) -> "Grid":
+    def cos(self) -> Grid:
         """Returns a grid with the cosine (radians)."""
         return self.local(np.cos)
 
-    def tan(self) -> "Grid":
+    def tan(self) -> Grid:
         """Returns a grid with the tangent (radians)."""
         return self.local(np.tan)
 
-    def arcsin(self) -> "Grid":
+    def arcsin(self) -> Grid:
         """Returns a grid with the arcsine (radians)."""
         return self.local(np.arcsin)
 
-    def arccos(self) -> "Grid":
+    def arccos(self) -> Grid:
         """Returns a grid with the arccosine (radians)."""
         return self.local(np.arccos)
 
-    def arctan(self) -> "Grid":
+    def arctan(self) -> Grid:
         """Returns a grid with the arctangent (radians)."""
         return self.local(np.arctan)
 
-    def log(self, base: float | None = None) -> "Grid":
+    def log(self, base: float | None = None) -> Grid:
         """Returns a grid with the natural log or log with specified base."""
         if base is None:
             return self.local(np.log)
         return self.local(lambda a: np.log(a) / np.log(base))
 
-    def round(self, decimals: int = 0) -> "Grid":
+    def round(self, decimals: int = 0) -> Grid:
         """Returns a grid with values rounded to `decimals`."""
         return self.local(lambda a: np.round(a, decimals))
 
-    def georeference(self, extent: BBox, crs: int | str | CRS | None = None) -> "Grid":
+    def georeference(self, extent: BBox, crs: int | str | CRS | None = None) -> Grid:
         """Returns a grid with the given extent and CRS without resampling."""
         return from_ndarray(self.data, extent, crs=get_crs(crs) if crs else self.crs)
 
-    @overload
-    def georeference_to(
-        self,
-        reference: "Grid | Stack",
-        *,
-        max_loftr_side: int = 640,
-        confidence_threshold: float = 0.75,
-        tile_size: int | None = None,
-        tile_overlap: float = 0.2,
-        top_k: int = 2,
-        max_long_side: int | None = None,
-        resampling: Resampling | ResamplingMethod = "nearest",
-        homography_only: Literal[False] = False,
-    ) -> "Grid": ...
-
-    @overload
-    def georeference_to(
-        self,
-        reference: "Grid | Stack",
-        *,
-        max_loftr_side: int = 640,
-        confidence_threshold: float = 0.75,
-        tile_size: int | None = None,
-        tile_overlap: float = 0.2,
-        top_k: int = 2,
-        max_long_side: int | None = None,
-        resampling: Resampling | ResamplingMethod = "nearest",
-        homography_only: Literal[True],
-    ) -> "Homography": ...
-
-    @overload
-    def georeference_to(self, reference: "Homography") -> "Grid": ...
-
-    def georeference_to(
-        self, reference: "Grid | Stack | Homography", *, homography_only: bool = False, **kwargs
-    ) -> "Grid | Homography":
-        """Georeferences the grid to a reference grid or stack using scan + LoFTR."""
-        from glidergun.loftr import Homography, georeference_to_reference
-
-        if isinstance(reference, Homography):
-            return georeference_to_reference(self, reference)
-        return georeference_to_reference(self, reference, homography_only=homography_only, **kwargs)
-
-    def _reproject(self, transform, crs, width, height, resampling: Resampling | ResamplingMethod) -> "Grid":
+    def _reproject(
+        self, transform, crs, width, height, resampling: Resampling | ResamplingMethod
+    ) -> Grid:
         is_bool = self.dtype == "bool"
         source = self.data.astype("uint8") if is_bool else self.data
         destination = np.empty((round(height), round(width)), dtype="float32")
@@ -446,12 +426,18 @@ class Grid(GridCore, Interpolation, Focal, Zonal):
             return result == 1
         return result
 
-    def project(self, crs: int | str | CRS, resampling: Resampling | ResamplingMethod = "nearest") -> "Grid":
+    def project(
+        self,
+        crs: int | str | CRS,
+        resampling: Resampling | ResamplingMethod = "nearest",
+    ) -> Grid:
         """Returns a grid reprojected to a new CRS using the specified resampling method."""
         crs = get_crs(crs)
         if crs == self.crs:
             return self.type("float32")
-        transform, width, height = calculate_default_transform(self.crs, crs, self.width, self.height, *self.extent)
+        transform, width, height = calculate_default_transform(
+            self.crs, crs, self.width, self.height, *self.extent
+        )
         return self._reproject(
             transform,
             crs,
@@ -461,25 +447,32 @@ class Grid(GridCore, Interpolation, Focal, Zonal):
         )
 
     def _resample(
-        self, extent: BBox, cell_size: tuple[float, float], resampling: Resampling | ResamplingMethod
-    ) -> "Grid":
+        self,
+        extent: BBox,
+        cell_size: tuple[float, float],
+        resampling: Resampling | ResamplingMethod,
+    ) -> Grid:
         xmin, ymin, xmax, ymax = extent
         xoff = (xmin - self.xmin) / self.transform.a
         yoff = (ymax - self.ymax) / self.transform.e
         scaling_x = cell_size[0] / self.cell_size.x
         scaling_y = cell_size[1] / self.cell_size.y
-        transform = self.transform * Affine.translation(xoff, yoff) * Affine.scale(scaling_x, scaling_y)
+        transform = (
+            self.transform
+            * Affine.translation(xoff, yoff)
+            * Affine.scale(scaling_x, scaling_y)
+        )
         width = (xmax - xmin) / abs(self.transform.a) / scaling_x
         height = (ymax - ymin) / abs(self.transform.e) / scaling_y
         return self._reproject(transform, self.crs, width, height, resampling)
 
-    def clip(self, extent: BBox, preserve: bool = True) -> "Grid":
+    def clip(self, extent: BBox, preserve: bool = True) -> Grid:
         """Returns a grid clipped to the given extent (same CRS)."""
         if preserve:
             extent = _adjust_extent(extent, self.transform)
         return self._resample(extent, self.cell_size, Resampling.nearest)
 
-    def clip_at(self, x: float, y: float, width: int = 8, height: int = 8) -> "Grid":
+    def clip_at(self, x: float, y: float, width: int = 8, height: int = 8) -> Grid:
         """Returns a grid clipped to a window centered at `(x,y)` with given pixel width/height."""
         x_offset = self.cell_size.x * width / 2
         y_offset = self.cell_size.y * height / 2
@@ -493,15 +486,17 @@ class Grid(GridCore, Interpolation, Focal, Zonal):
         self,
         cell_size: tuple[float, float] | float,
         resampling: Resampling | ResamplingMethod = "nearest",
-    ) -> "Grid":
+    ) -> Grid:
         """Returns a grid resampled to a new cell size (tuple or scalar), same extent/CRS."""
-        if isinstance(cell_size, (int | float)):
+        if isinstance(cell_size, (int, float)):
             cell_size = (cell_size, cell_size)
         if self.cell_size == cell_size:
             return self.type("float32")
         return self._resample(self.extent, cell_size, resampling)
 
-    def resample_by(self, factor: float, resampling: Resampling | ResamplingMethod = "nearest") -> "Grid":
+    def resample_by(
+        self, factor: float, resampling: Resampling | ResamplingMethod = "nearest"
+    ) -> Grid:
         """Returns a grid resampled by a scaling factor, adjusting cell size accordingly."""
         return self.resample(self.cell_size * factor, resampling)
 
@@ -510,13 +505,13 @@ class Grid(GridCore, Interpolation, Focal, Zonal):
         width: int,
         height: int,
         resampling: Resampling | ResamplingMethod = "nearest",
-    ) -> "Grid":
+    ) -> Grid:
         """Returns a grid resized to an exact cell count, adjusting cell size accordingly."""
         cell_size_x = self.cell_size.x * self.width / width
         cell_size_y = self.cell_size.y * self.height / height
         return self.resample((cell_size_x, cell_size_y), resampling)
 
-    def buffer(self, value: float | int, count: int) -> "Grid":
+    def buffer(self, value: float, count: int) -> Grid:
         """Returns a grid with regions of `value` grown/shrunk by `count` cells using focal logic."""
         if count < 0:
             g = (self != value).buffer(1, -count)
@@ -526,24 +521,26 @@ class Grid(GridCore, Interpolation, Focal, Zonal):
             g = con(g.focal_count(value, 1, True) > 0, value, g)
         return g
 
-    def heat_map(self, sigma: float = 5.0) -> "Grid":
+    def heat_map(self, sigma: float = 5.0) -> Grid:
         """Returns a heat map of the grid using Gaussian filtering."""
         density = self.con(self.is_nan(), 0.0).gaussian_filter(sigma).stretch(0.0, 1.0)
         return density.cap_min(0.1, True).color("turbo")
 
-    def canny(self, threshold1: float = 100.0, threshold2: float = 200.0, **kwargs) -> "Grid":
+    def canny(
+        self, threshold1: float = 100.0, threshold2: float = 200.0, **kwargs
+    ) -> Grid:
         """Returns a grid with edges detected using the Canny algorithm with given thresholds."""
         return self.local(lambda a: Canny(a, threshold1, threshold2, **kwargs))
 
-    def gaussian_filter(self, sigma: float = 1.0, **kwargs) -> "Grid":
+    def gaussian_filter(self, sigma: float = 1.0, **kwargs) -> Grid:
         """Returns a grid with a Gaussian filter applied."""
         return self.local(lambda a: gaussian_filter(a, sigma=sigma, **kwargs))
 
-    def sobel(self, axis: int = -1, **kwargs) -> "Grid":
+    def sobel(self, axis: int = -1, **kwargs) -> Grid:
         """Returns a grid with a Sobel filter applied."""
         return self.local(lambda a: sobel(a, axis=axis, **kwargs))
 
-    def distance(self) -> "Grid":
+    def distance(self) -> Grid:
         """Returns a grid with Euclidean distance from cells with positive values."""
         from scipy.ndimage import distance_transform_edt
 
@@ -563,7 +560,7 @@ class Grid(GridCore, Interpolation, Focal, Zonal):
         cell_size: tuple[float, float] | float | None = None,
         radius: float | None = None,
         max_workers: int = 1,
-    ) -> "Grid":
+    ) -> Grid:
         """Returns a grid with inverse-distance weighting interpolation."""
         if points is None:
             points = self.to_points()
@@ -576,12 +573,12 @@ class Grid(GridCore, Interpolation, Focal, Zonal):
             max_workers,
         )
 
-    def randomize(self, normal_distribution: bool = False) -> "Grid":
+    def randomize(self, normal_distribution: bool = False) -> Grid:
         """Returns a grid filled with random values (uniform or normal) matching shape."""
         f = np.random.randn if normal_distribution else np.random.rand
         return self.local(f(self.height, self.width))
 
-    def aspect(self, radians: bool = False) -> "Grid":
+    def aspect(self, radians: bool = False) -> Grid:
         """Returns a grid with aspect (downslope direction) in degrees by default."""
         y, x = gradient(self.data)
         g = self.local(arctan2(-y, x))
@@ -589,7 +586,7 @@ class Grid(GridCore, Interpolation, Focal, Zonal):
             return g
         return (g.local(np.degrees) + 360) % 360
 
-    def slope(self, radians: bool = False) -> "Grid":
+    def slope(self, radians: bool = False) -> Grid:
         """Returns a grid with slope from gradients; degrees by default."""
         y, x = gradient(self.data)
         g = self.local(arctan(sqrt(x * x + y * y)))
@@ -597,21 +594,23 @@ class Grid(GridCore, Interpolation, Focal, Zonal):
             return g
         return g.local(np.degrees)
 
-    def hillshade(self, azimuth: float = 315, altitude: float = 45) -> "Grid":
+    def hillshade(self, azimuth: float = 315, altitude: float = 45) -> Grid:
         """Returns a grid simulating illumination given sun azimuth/altitude (degrees)."""
         azimuth = np.deg2rad(azimuth)
         altitude = np.deg2rad(altitude)
         aspect = self.aspect(True).data
         slope = (pi / 2.0 - self.slope(True)).data
-        shaded = sin(altitude) * sin(slope) + cos(altitude) * cos(slope) * cos(azimuth - aspect)
+        shaded = sin(altitude) * sin(slope) + cos(altitude) * cos(slope) * cos(
+            azimuth - aspect
+        )
         return self.local(255 * (shaded + 1) / 2)
 
     def con(
         self,
-        predicate: Operand | Callable[["Grid"], "Grid"],
+        predicate: Operand | Callable[[Grid], Grid],
         replacement: Operand,
         fallback: Operand | None = None,
-    ) -> "Grid":
+    ) -> Grid:
         """Returns a grid with conditional evaluation: if predicate then replacement else fallback."""
         if isinstance(predicate, FunctionType):
             g = predicate(self)
@@ -623,27 +622,27 @@ class Grid(GridCore, Interpolation, Focal, Zonal):
 
     def set_nan(
         self,
-        predicate: Operand | Callable[["Grid"], "Grid"],
+        predicate: Operand | Callable[[Grid], Grid],
         fallback: Operand | None = None,
-    ) -> "Grid":
+    ) -> Grid:
         """Returns a grid with cells matching predicate set to NaN, optionally using fallback."""
         return self.con(predicate, np.nan, fallback)
 
-    def coalesce(self, value: Operand) -> "Grid":
+    def coalesce(self, value: Operand) -> Grid:
         """Returns a grid with NaN cells replaced with the given value."""
         return self.con(self.is_nan(), value, self)
 
-    def then(self, true_value: Operand, false_value: Operand) -> "Grid":
+    def then(self, true_value: Operand, false_value: Operand) -> Grid:
         """Returns a grid with True/False cells replaced with given values."""
         return con(self, true_value, false_value)
 
     def process_tiles(
         self,
-        func: Callable[["Grid"], "Grid"],
+        func: Callable[[Grid], Grid],
         tile_size: int = 256,
         buffer: int = 0,
         max_workers: int = 1,
-    ) -> "Grid":
+    ) -> Grid:
         """Returns a grid by applying a function to tiles and mosaicking results."""
         cell_x, cell_y = self.cell_size
         tiles = list(self.extent.tiles(cell_x * tile_size, cell_y * tile_size))
@@ -677,12 +676,12 @@ class Grid(GridCore, Interpolation, Focal, Zonal):
         return result
 
     @overload
-    def overlay(self, other: "Grid", alpha: float = 1.0) -> "Grid": ...
+    def overlay(self, other: Grid, alpha: float = 1.0) -> Grid: ...
 
     @overload
-    def overlay(self, other: "Stack", alpha: float = 1.0) -> "Stack": ...
+    def overlay(self, other: Stack, alpha: float = 1.0) -> Stack: ...
 
-    def overlay(self, other: "Grid | Stack", alpha: float = 1.0) -> "Grid | Stack":
+    def overlay(self, other: Grid | Stack, alpha: float = 1.0) -> Grid | Stack:
         """Returns a grid or stack with another grid or stack overlaid on top with alpha blending."""
         if isinstance(other, Grid):
             g1, g2 = standardize(self, other, extent="first")
@@ -690,12 +689,14 @@ class Grid(GridCore, Interpolation, Focal, Zonal):
 
         return self.to_stack().overlay(other, alpha)
 
-    def draw(self, shape: BaseGeometry, value: float | None) -> "Grid":
+    def draw(self, shape: BaseGeometry, value: float | None) -> Grid:
         """Returns a grid with a shape drawn on it with the given value."""
-        if value is None or value is np.nan:
+        if value is None or np.isnan(value):
             nodata_value: float = get_nodata_value("float32")  # type: ignore
             return self.draw(shape, nodata_value).set_nan(nodata_value)
-        return self.overlay(grid([(shape, value)], self.extent, cell_size=self.cell_size))
+        return self.overlay(
+            grid([(shape, value)], self.extent, cell_size=self.cell_size)
+        )
 
     def value_at(self, x: float, y: float) -> float:
         """Returns the cell value at map coordinate `(x,y)` or NaN if out-of-bounds."""
@@ -739,7 +740,10 @@ class Grid(GridCore, Interpolation, Focal, Zonal):
 
     def to_points(self, include_nan: bool = False) -> list[PointValue]:
         """Returns cells as `(x,y,value)` points; optionally include NaNs."""
-        return [PointValue(float(x), float(y), float(v)) for x, y, v in self._coords_with_values(include_nan)]
+        return [
+            PointValue(float(x), float(y), float(v))
+            for x, y, v in self._coords_with_values(include_nan)
+        ]
 
     def to_polygons(self, include_nan: bool = False) -> list[tuple[Polygon, float]]:
         """Returns polygons for regions of constant values; optionally include NaNs and smooth."""
@@ -752,24 +756,36 @@ class Grid(GridCore, Interpolation, Focal, Zonal):
         return results
 
     @overload
-    def to_geojson(self, polygonize: Literal[True], include_nan: bool = False) -> FeatureCollection[Polygon]: ...
+    def to_geojson(
+        self, polygonize: Literal[True], include_nan: bool = False
+    ) -> FeatureCollection[Polygon]: ...
 
     @overload
-    def to_geojson(self, polygonize: Literal[False], include_nan: bool = False) -> FeatureCollection[Point]: ...
+    def to_geojson(
+        self, polygonize: Literal[False], include_nan: bool = False
+    ) -> FeatureCollection[Point]: ...
 
-    def to_geojson(self, polygonize: bool, include_nan: bool = False) -> FeatureCollection:
+    def to_geojson(
+        self, polygonize: bool, include_nan: bool = False
+    ) -> FeatureCollection:
         """Returns points or polygons as a GeoJSON FeatureCollection."""
         if polygonize:
             features = self.to_polygons(include_nan=include_nan)
         else:
-            features = [(Point(x, y), value) for x, y, value in self.to_points(include_nan=include_nan)]
-        return FeatureCollection((shape, {"value": None if np.isnan(value) else value}) for shape, value in features)
+            features = [
+                (Point(x, y), value)
+                for x, y, value in self.to_points(include_nan=include_nan)
+            ]
+        return FeatureCollection(
+            (shape, {"value": None if np.isnan(value) else value})
+            for shape, value in features
+        )
 
     def rasterize(
         self,
         items: Iterable[tuple[BaseGeometry, float] | tuple[float, float, float]],
         all_touched: bool = False,
-    ) -> "Grid":
+    ) -> Grid:
         """Returns a grid with geometries or (x,y,value) tuples rasterized onto this grid's canvas."""
 
         def get_geometries():
@@ -789,7 +805,7 @@ class Grid(GridCore, Interpolation, Focal, Zonal):
         )
         return self.local(array)
 
-    def to_stack(self) -> "Stack":
+    def to_stack(self) -> Stack:
         """Returns an RGB stack from a single-band grid using the current colormap."""
         import matplotlib.pyplot as plt
 
@@ -807,7 +823,7 @@ class Grid(GridCore, Interpolation, Focal, Zonal):
         """Returns the `percent` percentile (NaN-aware)."""
         return np.nanpercentile(self.data, percent)
 
-    def percent_clip(self, min_percent: float, max_percent: float) -> "Grid":
+    def percent_clip(self, min_percent: float, max_percent: float) -> Grid:
         """Returns a grid with values clipped to a percentile range."""
         min_value = self.percentile(min_percent)
         max_value = self.percentile(max_percent)
@@ -817,13 +833,13 @@ class Grid(GridCore, Interpolation, Focal, Zonal):
 
         return self.cap_range(min_value, max_value)
 
-    def reclass(self, *mapping: tuple[float, float, float]) -> "Grid":
+    def reclass(self, *mapping: tuple[float, float, float]) -> Grid:
         """Returns a grid with ranges reclassified to specific values based on `(min,max,value)` tuples."""
         conditions = [(self.data >= min) & (self.data < max) for min, max, _ in mapping]
         values = [value for _, _, value in mapping]
         return self.local(np.select(conditions, values, np.nan))
 
-    def slice(self, count: int, percent_clip: float = 0.1) -> "Grid":
+    def slice(self, count: int, percent_clip: float = 0.1) -> Grid:
         """Returns a grid with range divided into `count` equal slices and assigns slice indices."""
         min = self.percentile(percent_clip)
         max = self.percentile(100 - percent_clip)
@@ -838,7 +854,7 @@ class Grid(GridCore, Interpolation, Focal, Zonal):
         ]
         return self.reclass(*mapping)
 
-    def stretch(self, min_value: float, max_value: float) -> "Grid":
+    def stretch(self, min_value: float, max_value: float) -> Grid:
         """Returns a grid with values linearly stretched to `[min_value, max_value]`."""
         expected_range = max_value - min_value
         actual_range = self.max - self.min
@@ -849,19 +865,19 @@ class Grid(GridCore, Interpolation, Focal, Zonal):
 
         return (self - self.min) * expected_range / actual_range + min_value
 
-    def cap_range(self, min: Operand, max: Operand, set_nan: bool = False) -> "Grid":
+    def cap_range(self, min: Operand, max: Operand, set_nan: bool = False) -> Grid:
         """Returns a grid with values capped to `[min,max]`; optionally set outside to NaN."""
         return self.cap_min(min, set_nan).cap_max(max, set_nan)
 
-    def cap_min(self, value: Operand, set_nan: bool = False) -> "Grid":
+    def cap_min(self, value: Operand, set_nan: bool = False) -> Grid:
         """Returns a grid with values capped below `value`; optionally set capped cells to NaN."""
         return con(self < value, np.nan if set_nan else value, self)
 
-    def cap_max(self, value: Operand, set_nan: bool = False) -> "Grid":
+    def cap_max(self, value: Operand, set_nan: bool = False) -> Grid:
         """Returns a grid with values capped above `value`; optionally set capped cells to NaN."""
         return con(self > value, np.nan if set_nan else value, self)
 
-    def kmeans_cluster(self, n_clusters: int, nodata: float = 0.0, **kwargs) -> "Grid":
+    def kmeans_cluster(self, n_clusters: int, nodata: float = 0.0, **kwargs) -> Grid:
         """Returns a grid with cell values clustered via KMeans and cluster centers assigned."""
         from sklearn.cluster import KMeans
 
@@ -871,7 +887,7 @@ class Grid(GridCore, Interpolation, Focal, Zonal):
         result = self.local(data)
         return result.set_nan(self.is_nan())
 
-    def scale(self, scaler: Scaler | None = None, **fit_params) -> "Grid":
+    def scale(self, scaler: Scaler | None = None, **fit_params) -> Grid:
         """Returns a grid with values scaled using a scaler's `fit_transform`."""
         from sklearn.preprocessing import StandardScaler
 
@@ -883,11 +899,11 @@ class Grid(GridCore, Interpolation, Focal, Zonal):
         """Returns a histogram chart of value counts (NaN-aware)."""
         return create_histogram((self.bins, "gray"))
 
-    def color(self, cmap: ColorMap | Any) -> "Grid":
+    def color(self, cmap: ColorMap | Any) -> Grid:
         """Return a grid with a different display colormap (for previews/maps)."""
         return dataclasses.replace(self, display=cmap)
 
-    def type(self, dtype: DataType, nan_to_num: float | None = None) -> "Grid":
+    def type(self, dtype: DataType, nan_to_num: float | None = None) -> Grid:
         """Convert dtype; optionally replace NaNs before casting."""
         if self.dtype == dtype:
             return self
@@ -899,44 +915,21 @@ class Grid(GridCore, Interpolation, Focal, Zonal):
         """Return the grid as a 2D numpy array with shape (height, width)."""
         return np.stack([self.data], axis=0)
 
-    def to_bytes(self, dtype: DataType | None = None, nodata: int | float | None = None, driver: str = "") -> bytes:
+    def to_bytes(
+        self,
+        dtype: DataType | None = None,
+        nodata: float | None = None,
+        driver: str = "",
+    ) -> bytes:
         """Serialize grid to bytes (COG by default)."""
         with MemoryFile() as memory_file:
             self.save(memory_file, dtype, nodata, driver)
             return memory_file.read()
 
-    def sam(
-        self,
-        *prompt: str,
-        checkpoint_path: str | None = None,
-        hf_token: str | None = None,
-        confidence_threshold: float = 0.5,
-        tile_size: int = 1024,
-    ) -> "SamResult":
-        """Run Segment Anything Model 3 (SAM 3) over the stack with text prompts.
-
-        Args:
-            prompt: One or more text prompts used for segmentation.
-            checkpoint_path: Optional path to a pre-trained SAM 3 checkpoint.
-            hf_token: Optional Hugging Face token.
-            confidence_threshold: Minimum confidence to accept a predicted mask.
-
-        Returns:
-            SamResult: Collection of masks and an overview visualization stack.
-        """
-        from glidergun.sam import sam
-
-        return sam(
-            self.to_stack(),
-            *prompt,
-            checkpoint_path=checkpoint_path,
-            hf_token=hf_token,
-            confidence_threshold=confidence_threshold,
-            tile_size=tile_size,
-        )
-
     @overload
-    def save(self, file: str, dtype: DataType | None = None, nodata: int | float | None = None) -> None:
+    def save(
+        self, file: str, dtype: DataType | None = None, nodata: float | None = None
+    ) -> None:
         """Saves the grid to a file.
 
         Most commonly, `.tif` extension is used to save as a GeoTIFF (COG).
@@ -948,24 +941,32 @@ class Grid(GridCore, Interpolation, Focal, Zonal):
         Args:
             file (str): File path (e.g. "output.tif").
             dtype (DataType | None): Data type for saving (optional).
-            nodata (int | float | None): NoData value for saving (optional).
+            nodata (float | None): NoData value for saving (optional).
         """
-        ...
 
     @overload
-    def save(self, file: MemoryFile, dtype: DataType | None, nodata: int | float | None, driver: str) -> None:
+    def save(
+        self,
+        file: MemoryFile,
+        dtype: DataType | None,
+        nodata: float | None,
+        driver: str,
+    ) -> None:
         """Saves the grid to a memory file.
 
         Args:
             file (MemoryFile): Memory file to save the grid to.
             dtype (DataType | None): Data type for saving (optional).
-            nodata (int | float | None): NoData value for saving (optional).
+            nodata (float | None): NoData value for saving (optional).
             driver (str): Rasterio driver name (optional).
         """
-        ...
 
     def save(
-        self, file: str | MemoryFile, dtype: DataType | None = None, nodata: int | float | None = None, driver: str = ""
+        self,
+        file: str | MemoryFile,
+        dtype: DataType | None = None,
+        nodata: float | None = None,
+        driver: str = "",
     ) -> None:
         g = self * 1 if self.dtype == "bool" else self
 
@@ -1010,7 +1011,6 @@ def grid(
     Returns:
         Grid: A new grid.
     """
-    ...
 
 
 @overload
@@ -1034,7 +1034,6 @@ def grid(  # type: ignore
     Returns:
         Grid: A new grid.
     """
-    ...
 
 
 @overload
@@ -1061,7 +1060,6 @@ def grid(  # type: ignore
     Returns:
         Grid: A new grid.
     """
-    ...
 
 
 @overload
@@ -1084,7 +1082,6 @@ def grid(
     Returns:
         Grid: A new grid.
     """
-    ...
 
 
 @overload
@@ -1107,7 +1104,6 @@ def grid(  # type: ignore
     Returns:
         Grid: A new grid.
     """
-    ...
 
 
 @overload
@@ -1128,7 +1124,6 @@ def grid(
     Returns:
         Grid: A new grid.
     """
-    ...
 
 
 @overload
@@ -1151,7 +1146,6 @@ def grid(
     Returns:
         Grid: A new grid.
     """
-    ...
 
 
 @overload
@@ -1172,12 +1166,11 @@ def grid(
     Returns:
         Grid: A new grid.
     """
-    ...
 
 
 @overload
 def grid(
-    data: int | float,
+    data: float,
     extent: Extent,
     *,
     cell_size: tuple[float, float] | float,
@@ -1196,7 +1189,6 @@ def grid(
     Returns:
         Grid: A new grid.
     """
-    ...
 
 
 @overload
@@ -1220,7 +1212,6 @@ def grid(
     Returns:
         Grid: A new grid.
     """
-    ...
 
 
 @overload
@@ -1248,7 +1239,6 @@ def grid(
     Returns:
         Grid: A new grid in Web Mercator.
     """
-    ...
 
 
 def grid(  # type: ignore
@@ -1257,9 +1247,8 @@ def grid(  # type: ignore
     | bytes
     | MemoryFile
     | ndarray
-    | tuple[int, int]
-    | int
     | float
+    | tuple[int, int]
     | Iterable[tuple[BaseGeometry, float] | tuple[float, float, float]],
     extent: BBox | Literal["#"] | Affine | None = None,
     *,
@@ -1288,34 +1277,79 @@ def grid(  # type: ignore
             crs = extent.crs if isinstance(extent, Extent) else crs or 4326
             return from_ndarray(data, extent or (0, 0, w / 1000, h / 1000), crs)
         if isinstance(extent, Affine):
-            raise ValueError("When extent is an Affine transform, data must be an ndarray.")
+            raise TypeError(
+                "When extent is an Affine transform, data must be an ndarray."
+            )
 
         match data:
             case DatasetReader():
-                return from_dataset(data, extent, resample_by=resample_by, resampling=resampling, index=index)
+                return from_dataset(
+                    data,
+                    extent,
+                    resample_by=resample_by,
+                    resampling=resampling,
+                    index=index,
+                )
             case str():
-                if data == "alos-dem" or data == "cop-dem-glo-30" or data == "cop-dem-glo-90" or data == "nasadem":
+                if (
+                    data == "alos-dem"
+                    or data == "cop-dem-glo-30"
+                    or data == "cop-dem-glo-90"
+                    or data == "nasadem"
+                ):
                     if not extent:
                         raise ValueError("Extent is required for dem collections.")
-                    extent = extent.project(4326) if isinstance(extent, Extent) else Extent(*extent)
+                    extent = (
+                        extent.project(4326)
+                        if isinstance(extent, Extent)
+                        else Extent(*extent)
+                    )
                     if extent.width * extent.height > 1000:
                         raise ValueError("Extent is too large for dem collections.")
                     return from_dem(
-                        data, extent, limit=1000, resample_by=resample_by, resampling=resampling or "average"
+                        data,
+                        extent,
+                        limit=1000,
+                        resample_by=resample_by,
+                        resampling=resampling or "average",
                     )
                 if data in BasemapUrl or is_tile_url(data):
                     from glidergun.stack import stack
 
-                    s = stack(data, extent, max_tiles=max_tiles, cache_dir=cache_dir, preserve_alpha=preserve_alpha)
+                    s = stack(
+                        data,
+                        extent,
+                        max_tiles=max_tiles,
+                        cache_dir=cache_dir,
+                        preserve_alpha=preserve_alpha,
+                    )
                     g = s.mean()
                     return g if preserve_alpha else g.type("uint8")
-                return from_path(data, extent, resample_by=resample_by, resampling=resampling, index=index)
+                return from_path(
+                    data,
+                    extent,
+                    resample_by=resample_by,
+                    resampling=resampling,
+                    index=index,
+                )
             case bytes():
                 with MemoryFile(data) as memory_file, memory_file.open() as dataset:
-                    return from_dataset(dataset, extent, resample_by=resample_by, resampling=resampling, index=index)
+                    return from_dataset(
+                        dataset,
+                        extent,
+                        resample_by=resample_by,
+                        resampling=resampling,
+                        index=index,
+                    )
             case MemoryFile():
                 with data.open() as dataset:
-                    return from_dataset(dataset, extent, resample_by=resample_by, resampling=resampling, index=index)
+                    return from_dataset(
+                        dataset,
+                        extent,
+                        resample_by=resample_by,
+                        resampling=resampling,
+                        index=index,
+                    )
             case w, h if isinstance(w, int) and isinstance(h, int):
                 data = np.arange(w * h).reshape(h, w)
                 if not extent:
@@ -1328,7 +1362,7 @@ def grid(  # type: ignore
                     raise ValueError("Extent is required.")
                 if not cell_size:
                     raise ValueError("Cell size is required.")
-                if isinstance(data, (int | float)):
+                if isinstance(data, (int, float)):
                     return from_constant(data, extent, cell_size)  # type: ignore
                 return from_shapes(data, extent, cell_size)  # type: ignore
 
@@ -1342,7 +1376,9 @@ def from_path(
     index: int = 1,
 ) -> Grid:
     with rasterio.open(path) as dataset:
-        return from_dataset(dataset, extent, resample_by=resample_by, resampling=resampling, index=index)
+        return from_dataset(
+            dataset, extent, resample_by=resample_by, resampling=resampling, index=index
+        )
 
 
 def from_dataset(
@@ -1384,7 +1420,12 @@ def from_dataset(
             else:
                 factor = 1 / resample_by
                 new_width, new_height = int(width * factor), int(height * factor)
-                data = dataset.read(index, window=window, out_shape=(new_height, new_width), resampling=resampling)
+                data = dataset.read(
+                    index,
+                    window=window,
+                    out_shape=(new_height, new_width),
+                    resampling=resampling,
+                )
                 t = dataset.window_transform(window)
                 transform = t * t.scale(width / new_width, height / new_height)  # type: ignore
             g = from_ndarray(data, transform, crs=dataset_crs)
@@ -1396,10 +1437,17 @@ def from_dataset(
             transform = dataset.transform
         else:
             factor = 1 / resample_by
-            new_width, new_height = int(dataset.width * factor), int(dataset.height * factor)
-            data = dataset.read(index, out_shape=(new_height, new_width), resampling=resampling)
+            new_width, new_height = (
+                int(dataset.width * factor),
+                int(dataset.height * factor),
+            )
+            data = dataset.read(
+                index, out_shape=(new_height, new_width), resampling=resampling
+            )
             t = dataset.transform
-            transform = t * t.scale(dataset.width / new_width, dataset.height / new_height)  # type: ignore
+            transform = t * t.scale(
+                dataset.width / new_width, dataset.height / new_height
+            )  # type: ignore
         g = from_ndarray(data, transform, crs=dataset_crs)
 
     if dataset.nodata is not None:
@@ -1442,12 +1490,20 @@ def from_ndarray(data: ndarray, extent: BBox | Affine, crs: int | str | CRS) -> 
     if isinstance(extent, Affine):
         transform = extent
     else:
-        transform = rasterio.transform.from_bounds(*extent, data.shape[1], data.shape[0])  # type: ignore
+        transform = rasterio.transform.from_bounds(
+            *extent, data.shape[1], data.shape[0]
+        )  # type: ignore
     return Grid(format_type(data), transform, get_crs(crs))
 
 
-def from_constant(data: int | float, extent: Extent, cell_size: tuple[float, float] | float) -> Grid:
-    cell_size = CellSize(cell_size, cell_size) if isinstance(cell_size, (int | float)) else CellSize(*cell_size)
+def from_constant(
+    data: float, extent: Extent, cell_size: tuple[float, float] | float
+) -> Grid:
+    cell_size = (
+        CellSize(cell_size, cell_size)
+        if isinstance(cell_size, (int, float))
+        else CellSize(*cell_size)
+    )
     xmin, ymin, xmax, ymax = extent
     width = int((xmax - xmin) / cell_size.x + 0.5)
     height = int((ymax - ymin) / cell_size.y + 0.5)
@@ -1466,7 +1522,9 @@ def from_shapes(
     return g.rasterize(shapes)
 
 
-def _adjust_extent(extent: BBox, transform: Affine) -> tuple[float, float, float, float]:
+def _adjust_extent(
+    extent: BBox, transform: Affine
+) -> tuple[float, float, float, float]:
     xmin, ymin, xmax, ymax = extent
     window = from_bounds(xmin, ymin, xmax, ymax, transform)
     window = window.round_offsets().round_lengths()
@@ -1508,7 +1566,9 @@ def con(grid: Grid, true_value: Operand, false_value: Operand) -> Grid:
 
     return grid.local(
         lambda data: np.where(
-            data, grid._data(true_value, convert_to_float=False), grid._data(false_value, convert_to_float=False)
+            data,
+            grid._data(true_value, convert_to_float=False),
+            grid._data(false_value, convert_to_float=False),
         )
     )
 
@@ -1538,7 +1598,7 @@ def standardize(
     if len(crs_set) > 1:
         raise ValueError("Input grids must have the same CRS.")
 
-    if isinstance(cell_size, (int | float)):
+    if isinstance(cell_size, (int, float)):
         cell_size_standardized = (cell_size, cell_size)
     elif cell_size is None:
         cell_size_x_min = min(grid.cell_size.x for grid in grids)
@@ -1618,7 +1678,9 @@ def idw(
                 g.extent.ymax + radius,
                 g.crs,
             )
-            points_adjusted = [p for p in points if e.intersects((p[0], p[1], p[0], p[1]))]
+            points_adjusted = [
+                p for p in points if e.intersects((p[0], p[1], p[0], p[1]))
+            ]
             if not points_adjusted:
                 return g
         else:
@@ -1628,7 +1690,9 @@ def idw(
         values = np.array(v)
         coords = g._coords()
         xi, yi = coords[:, 0], coords[:, 1]
-        distances = np.asarray((xi[:, None] - x) ** 2 + (yi[:, None] - y) ** 2, "float32")
+        distances = np.asarray(
+            (xi[:, None] - x) ** 2 + (yi[:, None] - y) ** 2, "float32"
+        )
         distances[distances == 0] = 1e-10
         weights = 1 / distances
 

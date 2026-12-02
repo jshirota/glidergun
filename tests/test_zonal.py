@@ -86,3 +86,15 @@ def test_zonal_sum(grid_data, zone_grid_data):
     result = grid_data.zonal_sum(zone_grid_data)
     g = result.set_nan(zone_grid_data != 1, result)
     assert g.min == g.max == 7
+
+
+def test_zonal_negative_zone_ids():
+    values = grid(np.array([[10, 20], [30, 40]]))
+    zones = grid(np.array([[-1, -1], [0, 2]]))
+
+    result = values.zonal_min(zones)
+
+    assert result.data.tolist() == [
+        [10.0, 10.0],
+        [30.0, 40.0],
+    ]

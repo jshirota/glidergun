@@ -1,3 +1,5 @@
+from __future__ import annotations
+
 import contextlib
 import dataclasses
 import inspect
@@ -8,11 +10,11 @@ from base64 import b64encode
 from collections.abc import Callable, Iterator, Sequence
 from dataclasses import dataclass
 from functools import cached_property
-from typing import TYPE_CHECKING, Literal, Union, overload
+from typing import Literal, Union, overload
 
 import numpy as np
-import PIL.Image as Image
 import rasterio
+from PIL import Image
 from rasterio import DatasetReader
 from rasterio.crs import CRS
 from rasterio.errors import NotGeoreferencedWarning
@@ -38,15 +40,23 @@ from glidergun.grid import (
     std,
 )
 from glidergun.io import http_get, write_to_file
-from glidergun.literals import Basemap, BasemapUrl, DataType, ExtentResolution, ResamplingMethod
+from glidergun.literals import (
+    Basemap,
+    BasemapUrl,
+    DataType,
+    ExtentResolution,
+    ResamplingMethod,
+)
 from glidergun.plot import create_histogram, create_thumbnail
 from glidergun.quadkey import get_rows
 from glidergun.types import BBox, CellSize, Chart, Scaler
-from glidergun.utils import get_crs_name, get_driver, get_nodata_value, is_image_format, is_tile_url
-
-if TYPE_CHECKING:
-    from glidergun.loftr import Homography
-    from glidergun.sam import SamResult
+from glidergun.utils import (
+    get_crs_name,
+    get_driver,
+    get_nodata_value,
+    is_image_format,
+    is_tile_url,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -88,9 +98,13 @@ class Stack:
             obj = stack((g, g, g))
         else:
             obj = s.each(_to_uint8_range)
-        rgb = [obj.grids[i - 1].data for i in (self.display if self.display else (1, 2, 3))]
+        rgb = [
+            obj.grids[i - 1].data for i in (self.display if self.display else (1, 2, 3))
+        ]
         alpha = np.where(np.isfinite(rgb[0] + rgb[1] + rgb[2]), 255, 0)
-        array = np.dstack([*[np.asanyarray(np.nan_to_num(a, nan=0), "uint8") for a in rgb], alpha])
+        array = np.dstack(
+            [*[np.asanyarray(np.nan_to_num(a, nan=0), "uint8") for a in rgb], alpha]
+        )
         bytes_data = create_thumbnail(array)
         image = b64encode(bytes_data).decode()
         return f"data:image/png;base64, {image}"
@@ -265,24 +279,26 @@ class Stack:
             return self.zip_with(n, lambda g1, g2: op(g1, g2))
         return self.each(lambda g: op(g, n))
 
-    def scale(self, scaler: Scaler | None = None, **fit_params) -> "Stack":
+    def scale(self, scaler: Scaler | None = None, **fit_params) -> Stack:
         """Returns a stack scaled using the given scaler."""
         return self.each(lambda g: g.scale(scaler, **fit_params))
 
-    def percent_clip(self, min_percent: float, max_percent: float) -> "Stack":
+    def percent_clip(self, min_percent: float, max_percent: float) -> Stack:
         """Returns a stack with values clipped to the given percentile range."""
         return self.each(lambda g: g.percent_clip(min_percent, max_percent))
 
-    def stretch(self, min_value: float, max_value: float) -> "Stack":
+    def stretch(self, min_value: float, max_value: float) -> Stack:
         """Returns a stack with values linearly stretched to `[min_value, max_value]`."""
         return self.each(lambda g: g.stretch(min_value, max_value))
 
     def hist(self) -> Chart:
         """Build a histogram chart of value counts (NaN-aware)."""
         colors = {0: "red", 1: "green", 2: "blue"}
-        return create_histogram(*((g.bins, colors.get(i, "gray")) for i, g in enumerate(self.grids)))
+        return create_histogram(
+            *((g.bins, colors.get(i, "gray")) for i, g in enumerate(self.grids))
+        )
 
-    def color(self, rgb: tuple[int, int, int]) -> "Stack":
+    def color(self, rgb: tuple[int, int, int]) -> Stack:
         """Returns a stack with the specified RGB display bands."""
         valid = set(range(1, len(self.grids) + 1))
         if set(rgb) - valid:
@@ -290,85 +306,44 @@ class Stack:
         return dataclasses.replace(self, display=rgb)
 
     @overload
-    def each(self, func: Callable[[Grid], Grid]) -> "Stack":
+    def each(self, func: Callable[[Grid], Grid]) -> Stack:
         """Returns a stack with a function (of Grid) applied to each grid."""
-        ...
 
     @overload
-    def each(self, func: Callable[[int, Grid], Grid]) -> "Stack":
+    def each(self, func: Callable[[int, Grid], Grid]) -> Stack:
         """Returns a stack with a function (of band number and Grid) applied to each grid."""
-        ...
 
-    def each(self, func: Callable[[Grid], Grid] | Callable[[int, Grid], Grid]) -> "Stack":
+    def each(
+        self, func: Callable[[Grid], Grid] | Callable[[int, Grid], Grid]
+    ) -> Stack:
         arg_count = len(inspect.signature(func).parameters)
         if arg_count == 1:
             return stack([func(g) for g in self.grids])  # type: ignore
         return stack([func(i, g) for i, g in enumerate(self.grids, 1)])  # type: ignore
 
-    def local(self, func: Callable[[np.ndarray], np.ndarray] | np.ndarray) -> "Stack":
+    def local(self, func: Callable[[np.ndarray], np.ndarray] | np.ndarray) -> Stack:
         """Returns a stack with a numpy function applied to the data for each grid."""
         return self.each(lambda g: g.local(func))
 
-    def georeference(self, extent: BBox, crs: int | str | CRS | None = None) -> "Stack":
+    def georeference(self, extent: BBox, crs: int | str | CRS | None = None) -> Stack:
         """Returns a stack with extent and CRS assigned to the current data without resampling."""
         return self.each(lambda g: g.georeference(extent, crs))
 
-    @overload
-    def georeference_to(
-        self,
-        reference: "Grid | Stack",
-        *,
-        max_loftr_side: int = 640,
-        confidence_threshold: float = 0.75,
-        tile_size: int | None = None,
-        tile_overlap: float = 0.2,
-        top_k: int = 2,
-        max_long_side: int | None = None,
-        resampling: Resampling | ResamplingMethod = "nearest",
-        homography_only: Literal[False] = False,
-    ) -> "Stack": ...
-
-    @overload
-    def georeference_to(
-        self,
-        reference: "Grid | Stack",
-        *,
-        max_loftr_side: int = 640,
-        confidence_threshold: float = 0.75,
-        tile_size: int | None = None,
-        tile_overlap: float = 0.2,
-        top_k: int = 2,
-        max_long_side: int | None = None,
-        resampling: Resampling | ResamplingMethod = "nearest",
-        homography_only: Literal[True],
-    ) -> "Homography": ...
-
-    @overload
-    def georeference_to(self, reference: "Homography") -> "Stack": ...
-
-    def georeference_to(
-        self, reference: "Grid | Stack | Homography", *, homography_only: bool = False, **kwargs
-    ) -> "Stack | Homography":
-        """Georeferences the stack to a reference grid or stack using scan + LoFTR."""
-        from glidergun.loftr import Homography, georeference_to_reference
-
-        if isinstance(reference, Homography):
-            return georeference_to_reference(self, reference)
-        return georeference_to_reference(self, reference, homography_only=homography_only, **kwargs)
-
-    def mosaic(self, *stacks: "Stack", blend: bool = False) -> "Stack":
+    def mosaic(self, *stacks: Stack, blend: bool = False) -> Stack:
         """Returns a stack mosaicked with other stacks, optionally blending overlapping areas."""
-        return self.each(lambda i, g: g.mosaic(*(s.grids[i - 1] for s in stacks), blend=blend))
+        return self.each(
+            lambda i, g: g.mosaic(*(s.grids[i - 1] for s in stacks), blend=blend)
+        )
 
-    def clip(self, extent: BBox) -> "Stack":
+    def clip(self, extent: BBox) -> Stack:
         """Returns a stack clipped to the given extent."""
         return self.each(lambda g: g.clip(extent))
 
-    def clip_at(self, x: float, y: float, width: int = 8, height: int = 8) -> "Stack":
+    def clip_at(self, x: float, y: float, width: int = 8, height: int = 8) -> Stack:
         """Returns a stack clipped to a window centered at (x, y) with the given width and height."""
         return self.each(lambda g: g.clip_at(x, y, width, height))
 
-    def extract_bands(self, *bands: int) -> "Stack":
+    def extract_bands(self, *bands: int) -> Stack:
         """Returns a stack with selected bands."""
         return stack([self.grids[i - 1] for i in bands])
 
@@ -389,7 +364,7 @@ class Stack:
         return maximum(*self.grids)
 
     @overload
-    def pca(self, n_components: int) -> "Stack": ...
+    def pca(self, n_components: int) -> Stack: ...
 
     @overload
     def pca(self) -> Grid: ...
@@ -400,35 +375,48 @@ class Stack:
             return stack(pca(n_components, *self.grids))
         return stack(pca(1, *self.grids)).first
 
-    def project(self, crs: int | str | CRS, resampling: Resampling | ResamplingMethod = "nearest"):
+    def project(
+        self,
+        crs: int | str | CRS,
+        resampling: Resampling | ResamplingMethod = "nearest",
+    ):
         """Projects the stack to a new coordinate reference system (CRS)."""
         return self.each(lambda g: g.project(crs, resampling))
 
     def resample(
-        self, cell_size: tuple[float, float] | float, resampling: Resampling | ResamplingMethod = "nearest"
-    ) -> "Stack":
+        self,
+        cell_size: tuple[float, float] | float,
+        resampling: Resampling | ResamplingMethod = "nearest",
+    ) -> Stack:
         """Returns a stack resampled to a new cell size."""
         return self.each(lambda g: g.resample(cell_size, resampling))
 
-    def resample_by(self, factor: float, resampling: Resampling | ResamplingMethod = "nearest") -> "Stack":
+    def resample_by(
+        self, factor: float, resampling: Resampling | ResamplingMethod = "nearest"
+    ) -> Stack:
         """Returns a stack resampled by a scaling factor, adjusting cell size accordingly."""
         return self.each(lambda g: g.resample_by(factor, resampling))
 
-    def canny(self, threshold1: float = 100.0, threshold2: float = 200.0, **kwargs) -> "Stack":
+    def canny(
+        self, threshold1: float = 100.0, threshold2: float = 200.0, **kwargs
+    ) -> Stack:
         """Returns a stack with the Canny edge detection algorithm applied with given thresholds."""
         return self.each(lambda g: g.canny(threshold1, threshold2, **kwargs))
 
-    def gaussian_filter(self, sigma: float = 1.0, **kwargs) -> "Stack":
+    def gaussian_filter(self, sigma: float = 1.0, **kwargs) -> Stack:
         """Returns a stack with a Gaussian filter applied."""
         return self.each(lambda g: g.gaussian_filter(sigma=sigma, **kwargs))
 
-    def sobel(self, axis: int = -1, **kwargs) -> "Stack":
+    def sobel(self, axis: int = -1, **kwargs) -> Stack:
         """Returns a stack with a Sobel filter applied."""
         return self.each(lambda g: g.sobel(axis=axis, **kwargs))
 
     def zip_with(
-        self, other_stack: "Stack", func: Callable[[Grid, Grid], Grid], extent: ExtentResolution | Extent = "intersect"
-    ) -> "Stack":
+        self,
+        other_stack: Stack,
+        func: Callable[[Grid, Grid], Grid],
+        extent: ExtentResolution | Extent = "intersect",
+    ) -> Stack:
         """Combines two stacks by applying a function to corresponding bands."""
         grids = []
         for grid1, grid2 in zip(self.grids, other_stack.grids, strict=False):
@@ -436,7 +424,7 @@ class Stack:
             grids.append(func(grid1, grid2))
         return stack(grids)
 
-    def overlay(self, other: "Grid | Stack", alpha: float = 1.0) -> "Stack":
+    def overlay(self, other: Grid | Stack, alpha: float = 1.0) -> Stack:
         """Overlays another grid or stack on top of the current stack with alpha blending."""
         return self.zip_with(
             other if isinstance(other, Stack) else other.to_stack(),
@@ -444,7 +432,7 @@ class Stack:
             extent="first",
         )
 
-    def draw(self, shape: BaseGeometry, *values: float | None) -> "Stack":
+    def draw(self, shape: BaseGeometry, *values: float | None) -> Stack:
         """Draws a shape on the stack with the given values."""
         if not values:
             values = (None,) * len(self.grids)
@@ -458,7 +446,7 @@ class Stack:
         """Returns the values at the given coordinates for all bands."""
         return tuple(g.value_at(x, y) for g in self.grids)
 
-    def type(self, dtype: DataType, nan_to_num: float | None = None) -> "Stack":
+    def type(self, dtype: DataType, nan_to_num: float | None = None) -> Stack:
         """Converts the stack to the given data type, optionally replacing NaNs."""
         return self.each(lambda g: g.type(dtype, nan_to_num))
 
@@ -466,44 +454,21 @@ class Stack:
         """Converts the stack to a 3D numpy array with shape (bands, height, width)."""
         return np.stack([g.data for g in self.grids], axis=0)
 
-    def to_bytes(self, dtype: DataType | None = None, nodata: int | float | None = None, driver: str = "") -> bytes:
+    def to_bytes(
+        self,
+        dtype: DataType | None = None,
+        nodata: float | None = None,
+        driver: str = "",
+    ) -> bytes:
         """Serializes the stack to bytes (COG by default)."""
         with MemoryFile() as memory_file:
             self.save(memory_file, dtype, nodata, driver)
             return memory_file.read()
 
-    def sam(
-        self,
-        *prompt: str,
-        checkpoint_path: str | None = None,
-        hf_token: str | None = None,
-        confidence_threshold: float = 0.5,
-        tile_size: int = 1024,
-    ) -> "SamResult":
-        """Applies the Segment Anything Model 3 (SAM 3) over the stack with text prompts.
-
-        Args:
-            prompt: One or more text prompts used for segmentation.
-            checkpoint_path: Optional path to a pre-trained SAM 3 checkpoint.
-            hf_token: Optional Hugging Face token.
-            confidence_threshold: Minimum confidence to accept a predicted mask.
-
-        Returns:
-            SamResult: Collection of masks and an overview visualization stack.
-        """
-        from glidergun.sam import sam
-
-        return sam(
-            self,
-            *prompt,
-            checkpoint_path=checkpoint_path,
-            hf_token=hf_token,
-            confidence_threshold=confidence_threshold,
-            tile_size=tile_size,
-        )
-
     @overload
-    def save(self, file: str, dtype: DataType | None = None, nodata: int | float | None = None) -> None:
+    def save(
+        self, file: str, dtype: DataType | None = None, nodata: float | None = None
+    ) -> None:
         """Saves the stack to a file.
 
         Most commonly, `.tif` extension is used to save as a GeoTIFF (COG).
@@ -514,31 +479,45 @@ class Stack:
         Args:
             file (str): File path (e.g. "output.tif").
             dtype (DataType | None): Data type for saving (optional).
-            nodata (int | float | None): NoData value to use when saving (optional).
+            nodata (float | None): NoData value to use when saving (optional).
         """
-        ...
 
     @overload
-    def save(self, file: MemoryFile, dtype: DataType | None, nodata: int | float | None, driver: str) -> None:
+    def save(
+        self,
+        file: MemoryFile,
+        dtype: DataType | None,
+        nodata: float | None,
+        driver: str,
+    ) -> None:
         """Saves the stack to a memory file.
 
         Args:
             file (MemoryFile): Memory file to save the stack to.
             dtype (DataType | None): Data type for saving (optional).
-            nodata (int | float | None): NoData value to use when saving (optional).
+            nodata (float | None): NoData value to use when saving (optional).
             driver (str): Rasterio driver name (optional).
         """
-        ...
 
     def save(
-        self, file: str | MemoryFile, dtype: DataType | None = None, nodata: int | float | None = None, driver: str = ""
+        self,
+        file: str | MemoryFile,
+        dtype: DataType | None = None,
+        nodata: float | None = None,
+        driver: str = "",
     ) -> None:
         driver = driver or get_driver(file)
 
         if is_image_format(driver, file):
-            grids = self.extract_bands(*self.display).each(lambda g: _to_uint8_range(g)).grids
+            grids = (
+                self.extract_bands(*self.display)
+                .each(lambda g: _to_uint8_range(g))
+                .grids
+            )
             if driver.lower() in ("mbtiles", "png", "webp"):
-                alpha = con(grids[0].is_nan() or grids[1].is_nan() or grids[2].is_nan(), 0, 255)
+                alpha = con(
+                    grids[0].is_nan() or grids[1].is_nan() or grids[2].is_nan(), 0, 255
+                )
                 grids = tuple(g.coalesce(0) for g in grids) + (alpha,)
             else:
                 grids = tuple(g.coalesce(0) for g in grids)
@@ -581,7 +560,6 @@ def stack(
     Returns:
         Stack: A new stack.
     """
-    ...
 
 
 @overload
@@ -609,7 +587,6 @@ def stack(
     Returns:
         Stack: A new stack in Web Mercator.
     """
-    ...
 
 
 @overload
@@ -635,7 +612,6 @@ def stack(  # type: ignore
     Returns:
         Stack: A new stack.
     """
-    ...
 
 
 @overload
@@ -659,7 +635,6 @@ def stack(
     Returns:
         Stack: A new stack.
     """
-    ...
 
 
 @overload
@@ -683,7 +658,6 @@ def stack(  # type: ignore
     Returns:
         Stack: A new stack.
     """
-    ...
 
 
 @overload
@@ -704,7 +678,6 @@ def stack(
     Returns:
         Stack: A new stack.
     """
-    ...
 
 
 @overload
@@ -725,7 +698,6 @@ def stack(
     Returns:
         Stack: A new stack.
     """
-    ...
 
 
 def stack(
@@ -796,7 +768,10 @@ def stack(
 
 
 def read_grids(
-    dataset, extent: BBox | None, resample_by: float | None, resampling: Resampling | ResamplingMethod
+    dataset,
+    extent: BBox | None,
+    resample_by: float | None,
+    resampling: Resampling | ResamplingMethod,
 ) -> Iterator[Grid]:
     if dataset.subdatasets:
         for index, _ in enumerate(dataset.subdatasets):
@@ -805,7 +780,13 @@ def read_grids(
     elif dataset.indexes:
         for index in dataset.indexes:
             with contextlib.suppress(Exception):
-                yield from_dataset(dataset, extent, resample_by=resample_by, resampling=resampling, index=index)
+                yield from_dataset(
+                    dataset,
+                    extent,
+                    resample_by=resample_by,
+                    resampling=resampling,
+                    index=index,
+                )
 
 
 def from_tile_service(
@@ -840,7 +821,9 @@ def from_tile_service(
     for i, row in enumerate(rows):
         r_columns, g_columns, b_columns, a_columns = [], [], [], []
         for j, (x, y, z, q, xmin, ymin, xmax, ymax) in enumerate(row):
-            logger.info(f"Processing tile {i * len(row) + j + 1} of {sum(len(r) for r in rows)}...")
+            logger.info(
+                f"Processing tile {i * len(row) + j + 1} of {sum(len(r) for r in rows)}..."
+            )
             _e = Extent(xmin, ymin, xmax, ymax, out_crs)
             e = e.union(_e) if e else _e
             url = url_template.format(x=x, y=y, z=z, q=q)
@@ -855,7 +838,7 @@ def from_tile_service(
                     if preserve_alpha:
                         a_columns.append(rgb_array[:, :, 3])
             except HTTPError as ex:
-                logging.warning(f"Failed to download tile at {url}: {ex}")
+                logger.warning(f"Failed to download tile at {url}: {ex}")
                 r_columns.append(failed_tile)
                 g_columns.append(failed_tile)
                 b_columns.append(failed_tile)

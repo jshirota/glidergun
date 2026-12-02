@@ -195,7 +195,7 @@ def test_interp_linear():
     extent = Extent(-121, 39, -109, 51, crs=4326)
     g = grid(points, extent, cell_size=0.1)
     g = g.interp_linear()
-    assert g.value_at(-100, 45) is np.nan
+    assert np.isnan(g.value_at(-100, 45))
     assert 100 < g.value_at(-115, 45) < 400
 
 
@@ -204,7 +204,7 @@ def test_interp_nearest():
     extent = Extent(-121, 39, -109, 51, crs=4326)
     g = grid(points, extent, cell_size=0.1)
     g = g.interp_nearest()
-    assert g.value_at(-100, 45) is np.nan
+    assert np.isnan(g.value_at(-100, 45))
     assert g.value_at(-112, 42) == 300
 
 
@@ -213,7 +213,7 @@ def test_interp_rbf():
     extent = Extent(-121, 39, -109, 51, crs=4326)
     g = grid(points, extent, cell_size=0.1)
     g = g.interp_rbf()
-    assert g.value_at(-100, 45) is np.nan
+    assert np.isnan(g.value_at(-100, 45))
     assert 100 < g.value_at(-115, 45) < 400
 
 
@@ -301,7 +301,7 @@ def test_op_pow_2(dem):
 
 
 def test_op_eq(dem):
-    g1 = dem == dem
+    g1 = dem == dem  # noqa: PLR0124
     g2 = dem == dem * 1
     assert pytest.approx(g1.min, 0.001) == 1
     assert pytest.approx(g1.max, 0.001) == 1

@@ -1,3 +1,5 @@
+from __future__ import annotations
+
 import io
 import sys
 from collections.abc import Callable, Iterable
@@ -68,20 +70,20 @@ class Extent:
         e = 1e-9
         return self.xmax - self.xmin > e and self.ymax - self.ymin > e
 
-    def contains(self, extent: "BBox"):
+    def contains(self, extent: BBox):
         xmin, ymin, xmax, ymax = extent
         return self.xmin <= xmin and self.xmax >= xmax and self.ymin <= ymin and self.ymax >= ymax
 
-    def intersects(self, extent: "BBox"):
+    def intersects(self, extent: BBox):
         xmin, ymin, xmax, ymax = extent
         return self.xmin < xmax and self.xmax > xmin and self.ymin < ymax and self.ymax > ymin
 
-    def intersect(self, extent: "BBox"):
+    def intersect(self, extent: BBox):
         return Extent(
             *[f(x) for f, x in zip((max, max, min, min), zip(self, extent, strict=True), strict=True)], crs=self.crs
         )
 
-    def union(self, extent: "BBox"):
+    def union(self, extent: BBox):
         return Extent(
             *[f(x) for f, x in zip((min, min, max, max), zip(self, extent, strict=True), strict=True)], crs=self.crs
         )
@@ -195,8 +197,8 @@ class Scaler(Protocol):
 
 @dataclass(frozen=True)
 class Chart:
-    figure: "Figure"
-    axes: "Axes"
+    figure: Figure
+    axes: Axes
 
     def _repr_png_(self):
         from matplotlib import pyplot as plt

@@ -71,7 +71,7 @@ class Mosaic:
             try:
                 if e.intersects(extent):
                     yield grid(f, extent, index=index, resample_by=resample_by, resampling=resampling)
-            except Exception:
+            except Exception:  # noqa: BLE001, S110
                 pass
 
     def tiles(
@@ -130,7 +130,7 @@ class Mosaic:
                 grids = self._read(extent, index=index or 1, resample_by=resample_by, resampling=resampling)
                 return mosaic(*(g for g in grids if g), blend=self.blend)
             return stack([self.clip(extent, index=i, resample_by=resample_by, resampling=resampling) for i in index])
-        except Exception:
+        except Exception:  # noqa: BLE001
             return None
 
 

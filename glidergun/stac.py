@@ -1,22 +1,15 @@
 import logging
 from datetime import datetime, timezone
-from typing import Generic, Literal, TypeVar, cast, overload
-
-from rasterio.warp import Resampling
-
-from glidergun.literals import ResamplingMethod
-
-try:
-    from typing import Never  # type: ignore
-except ImportError:  # Python < 3.11
-    from typing_extensions import Never
+from typing import Generic, Literal, NoReturn, TypeVar, cast, overload
 
 import requests
 from pystac.item import Item as PystacItem
 from rasterio.crs import CRS
+from rasterio.warp import Resampling
 from shapely.geometry import shape
 
 from glidergun.grid import Grid, standardize
+from glidergun.literals import ResamplingMethod
 from glidergun.mosaic import mosaic
 from glidergun.stack import Stack, stack
 from glidergun.types import BBox, Extent
@@ -25,7 +18,9 @@ logger = logging.getLogger(__name__)
 
 planetary_computer_url = "https://planetarycomputer.microsoft.com/api/stac/v1"
 
-DateRange = str | tuple[str | None, str | None] | tuple[datetime | None, datetime | None]
+DateRange = (
+    str | tuple[str | None, str | None] | tuple[datetime | None, datetime | None]
+)
 
 
 class ItemBase(PystacItem):
@@ -38,7 +33,9 @@ class ItemBase(PystacItem):
 
     def get_url(self, asset: str) -> str:
         if asset not in self.assets:
-            raise ValueError(f"Asset '{asset}' not found in item assets: {list(self.assets.keys())}")
+            raise ValueError(
+                f"Asset '{asset}' not found in item assets: {list(self.assets.keys())}"
+            )
         url = self.assets[asset].href
         if self.url == planetary_computer_url:
             import planetary_computer as pc
@@ -126,7 +123,10 @@ class Item(ItemBase, Generic[TGrid, TStack]):
         resampling: ResamplingMethod | Resampling = "nearest",
     ):
         return super().get(
-            asset, clip_to_search_extent=clip_to_search_extent, resample_by=resample_by, resampling=resampling
+            asset,
+            clip_to_search_extent=clip_to_search_extent,
+            resample_by=resample_by,
+            resampling=resampling,
         )
 
 
@@ -141,7 +141,7 @@ def search(
     max_cloud_cover_percent: float | None = None,
 ) -> list[
     Item[
-        Never,
+        NoReturn,
         Literal["TIR", "SWIR", "VNIR"],
     ]
 ]: ...
@@ -179,7 +179,7 @@ def search(
             "qa_radsat",
             "qa_aerosol",
         ],
-        Never,
+        NoReturn,
     ]
 ]: ...
 
@@ -196,7 +196,21 @@ def search(
 ) -> list[
     Item[
         Literal[
-            "AOT", "B01", "B02", "B03", "B04", "B05", "B06", "B07", "B08", "B09", "B11", "B12", "B8A", "SCL", "WVP"
+            "AOT",
+            "B01",
+            "B02",
+            "B03",
+            "B04",
+            "B05",
+            "B06",
+            "B07",
+            "B08",
+            "B09",
+            "B11",
+            "B12",
+            "B8A",
+            "SCL",
+            "WVP",
         ],
         Literal["visual"],
     ]
@@ -242,7 +256,11 @@ def search(
             ) from ex
 
     from_crs = CRS.from_epsg(4326)
-    search_extent = extent.project(from_crs) if isinstance(extent, Extent) else Extent(*extent, crs=from_crs)
+    search_extent = (
+        extent.project(from_crs)
+        if isinstance(extent, Extent)
+        else Extent(*extent, crs=from_crs)
+    )
     search_polygon = search_extent.to_polygon()
 
     json = {
@@ -252,7 +270,9 @@ def search(
     }
 
     if max_cloud_cover_percent is not None:
-        json["query"] = {"eo:cloud_cover": {"lt": max_cloud_cover_percent}} | (query or {})
+        json["query"] = {"eo:cloud_cover": {"lt": max_cloud_cover_percent}} | (
+            query or {}
+        )
     elif query:
         json["query"] = query
 
@@ -266,7 +286,9 @@ def search(
         response = requests.post(f"{url}/search", json=json)
         if response.status_code != 504:
             break
-        logging.warning(f"Search request failed with status code {response.status_code}.  Retrying...")
+        logger.warning(
+            f"Search request failed with status code {response.status_code}.  Retrying..."
+        )
 
     response.raise_for_status()  # type: ignore
 
@@ -278,7 +300,9 @@ def search(
         if fully_contains_search_extent:
             data_extent = search_extent
         else:
-            data_extent = Extent(*search_polygon.intersection(geometry).bounds, from_crs)
+            data_extent = Extent(
+                *search_polygon.intersection(geometry).bounds, from_crs
+            )
         properties = feature["properties"]
         if properties.get("proj:code"):
             to_crs = CRS.from_string(properties["proj:code"])

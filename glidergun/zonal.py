@@ -1,3 +1,5 @@
+from __future__ import annotations
+
 from collections.abc import Callable
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any, cast
@@ -11,7 +13,7 @@ if TYPE_CHECKING:
 
 @dataclass(frozen=True)
 class Zonal:
-    def zonal(self, func: Callable[[ndarray], Any], zone_grid: "Grid") -> "Grid":
+    def zonal(self, func: Callable[[ndarray], Any], zone_grid: Grid) -> Grid:
         """Apply a statistic over values grouped by zones.
 
         Args:
@@ -21,17 +23,17 @@ class Zonal:
         Returns:
             Grid: Grid where each zone's cells are assigned the computed statistic.
         """
-        self = cast("Grid", self)
+        self = cast("Grid", self)  # noqa: PLW0642
         zone_grid = zone_grid.type("int32")
         result = self
         for zone in set(zone_grid.data[np.isfinite(zone_grid.data)]):
-            zone_value = int(zone + 0.5)
+            zone_value = int(zone)
             data = self.set_nan(zone_grid != zone_value).data
             statistics = func(data[np.isfinite(data)])
             result = (zone_grid == zone_value).then(statistics, result)  # type: ignore
         return cast("Grid", result)
 
-    def zonal_count(self, value: float | int, zone_grid: "Grid", **kwargs):
+    def zonal_count(self, value: float, zone_grid: Grid, **kwargs):
         """Count of `value` within each zone.
         Args:
             value: Value to count.
@@ -43,7 +45,7 @@ class Zonal:
         """
         return self.zonal(lambda a: np.count_nonzero(a == value, **kwargs), zone_grid)
 
-    def zonal_ptp(self, zone_grid: "Grid", **kwargs):
+    def zonal_ptp(self, zone_grid: Grid, **kwargs):
         """Peak-to-peak (max - min) within each zone.
         Args:
             zone_grid: Integer grid defining zone IDs.
@@ -54,7 +56,7 @@ class Zonal:
         """
         return self.zonal(lambda a: np.ptp(a, **kwargs), zone_grid)
 
-    def zonal_median(self, zone_grid: "Grid", **kwargs):
+    def zonal_median(self, zone_grid: Grid, **kwargs):
         """Median within each zone.
         Args:
             zone_grid: Integer grid defining zone IDs.
@@ -65,7 +67,7 @@ class Zonal:
         """
         return self.zonal(lambda a: np.median(a, **kwargs), zone_grid)
 
-    def zonal_mean(self, zone_grid: "Grid", **kwargs):
+    def zonal_mean(self, zone_grid: Grid, **kwargs):
         """Mean within each zone.
         Args:
             zone_grid: Integer grid defining zone IDs.
@@ -76,7 +78,7 @@ class Zonal:
         """
         return self.zonal(lambda a: np.mean(a, **kwargs), zone_grid)
 
-    def zonal_std(self, zone_grid: "Grid", **kwargs):
+    def zonal_std(self, zone_grid: Grid, **kwargs):
         """Standard deviation within each zone.
         Args:
             zone_grid: Integer grid defining zone IDs.
@@ -87,7 +89,7 @@ class Zonal:
         """
         return self.zonal(lambda a: np.std(a, **kwargs), zone_grid)
 
-    def zonal_var(self, zone_grid: "Grid", **kwargs):
+    def zonal_var(self, zone_grid: Grid, **kwargs):
         """Variance within each zone.
         Args:
             zone_grid: Integer grid defining zone IDs.
@@ -98,7 +100,7 @@ class Zonal:
         """
         return self.zonal(lambda a: np.var(a, **kwargs), zone_grid)
 
-    def zonal_min(self, zone_grid: "Grid", **kwargs):
+    def zonal_min(self, zone_grid: Grid, **kwargs):
         """Minimum within each zone.
         Args:
             zone_grid: Integer grid defining zone IDs.
@@ -109,7 +111,7 @@ class Zonal:
         """
         return self.zonal(lambda a: np.min(a, **kwargs), zone_grid)
 
-    def zonal_max(self, zone_grid: "Grid", **kwargs):
+    def zonal_max(self, zone_grid: Grid, **kwargs):
         """Maximum within each zone.
         Args:
             zone_grid: Integer grid defining zone IDs.
@@ -120,7 +122,7 @@ class Zonal:
         """
         return self.zonal(lambda a: np.max(a, **kwargs), zone_grid)
 
-    def zonal_sum(self, zone_grid: "Grid", **kwargs):
+    def zonal_sum(self, zone_grid: Grid, **kwargs):
         """Sum within each zone.
         Args:
             zone_grid: Integer grid defining zone IDs.

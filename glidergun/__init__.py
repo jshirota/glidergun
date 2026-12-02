@@ -6,15 +6,15 @@ from .stack import Stack, stack
 from .types import Extent
 
 __all__ = [
-    "animate",
+    "Extent",
     "Grid",
-    "grid",
     "Mosaic",
+    "Stack",
+    "animate",
+    "grid",
     "mosaic",
     "search",
-    "Stack",
     "stack",
-    "Extent",
 ]
 
-__version__ = "0.9.189"
+__version__ = "0.9.195"
