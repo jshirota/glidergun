@@ -1,3 +1,5 @@
+from __future__ import annotations
+
 import os
 import sys
 from datetime import datetime
@@ -11,7 +13,7 @@ if TYPE_CHECKING:
     from glidergun.stack import Stack
 
 
-def add_to_map(data: "Grid | Stack | FeatureCollection", name: str | None):
+def add_to_map(data: Grid | Stack | FeatureCollection, name: str | None):
     from glidergun.geojson import FeatureCollection
 
     file = name or datetime.now().strftime("%Y-%m-%d-%H-%M-%S")
@@ -39,13 +41,18 @@ def add_to_map(data: "Grid | Stack | FeatureCollection", name: str | None):
                 )
             else:
                 aprx.activeMap.addDataFromPath(file_path)
-        except Exception as ex:
+        except Exception as ex:  # noqa: BLE001
             print(f"Failed to add layer to active map: {ex}")
         return
 
     if "qgis.core" in sys.modules:
         try:
-            from qgis.core import QgsProcessingUtils, QgsProject, QgsRasterLayer, QgsVectorLayer  # type: ignore
+            from qgis.core import (  # type: ignore
+                QgsProcessingUtils,
+                QgsProject,
+                QgsRasterLayer,
+                QgsVectorLayer,
+            )
 
             folder = QgsProcessingUtils.tempFolder()
             file_path = save(folder)
@@ -54,7 +61,7 @@ def add_to_map(data: "Grid | Stack | FeatureCollection", name: str | None):
                 QgsProject.instance().addMapLayer(QgsVectorLayer(file_path, file + ".json", "ogr"))
             else:
                 QgsProject.instance().addMapLayer(QgsRasterLayer(file_path, file + ".tif"))
-        except Exception as ex:
+        except Exception as ex:  # noqa: BLE001
             print(f"Failed to add layer to active map: {ex}")
         return
 

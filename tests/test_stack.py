@@ -63,7 +63,7 @@ def test_stack_repr(sample_grids):
     s = stack([grid1, grid2])
     assert (
         repr(s)
-        == f"image: 10x10 float32 | crs: {grid1.crs} {get_crs_name(grid1.crs)} | count: 2 | rgb: (1, 2, 3) | cell: (1.0, 1.0) | extent: (0.0, 0.0, 10.0, 10.0)"  # noqa: E501
+        == f"image: 10x10 float32 | crs: {grid1.crs} {get_crs_name(grid1.crs)} | count: 2 | rgb: (1, 2, 3) | cell: (1.0, 1.0) | extent: (0.0, 0.0, 10.0, 10.0)"
     )
 
 

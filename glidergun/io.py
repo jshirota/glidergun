@@ -1,3 +1,5 @@
+from __future__ import annotations
+
 import hashlib
 import os
 import re
@@ -46,7 +48,7 @@ def create_directory_for(file_path: str):
 
 
 def write_to_file(
-    file: str | MemoryFile, driver: str, dtype: DataType, nodata: int | float | None, *grids: "Grid"
+    file: str | MemoryFile, driver: str, dtype: DataType, nodata: float | None, *grids: Grid
 ) -> None:
     count = len(grids)
     g = grids[0]
