@@ -6,7 +6,15 @@ from glidergun.types import BBox
 def coords_to_quadkey(lon: float, lat: float, zoom: int):
     n = 2**zoom
     x = int((lon + 180.0) / 360.0 * n)
-    y = int((1.0 - math.log(math.tan(math.radians(lat)) + (1 / math.cos(math.radians(lat)))) / math.pi) / 2.0 * n)
+    y = int(
+        (
+            1.0
+            - math.log(math.tan(math.radians(lat)) + (1 / math.cos(math.radians(lat))))
+            / math.pi
+        )
+        / 2.0
+        * n
+    )
     quadkey = ""
     for _ in range(zoom, 0, -1):
         bit = (x & 1) + 2 * (y & 1)
@@ -68,7 +76,10 @@ def get_rows_at_zoom(extent: BBox, zoom: int):
     x2, y2, _ = quadkey_to_tile(coords_to_quadkey(xmax, ymax, zoom))
     rows: list[list[tuple[int, int, str]]] = []
     for y in range(min(y1, y2), max(y1, y2) + 1):
-        columns = [(x, y, tile_to_quadkey(x, y, zoom)) for x in range(min(x1, x2), max(x1, x2) + 1)]
+        columns = [
+            (x, y, tile_to_quadkey(x, y, zoom))
+            for x in range(min(x1, x2), max(x1, x2) + 1)
+        ]
         rows.append(columns)
     return rows
 
@@ -77,4 +88,7 @@ def get_rows(extent: BBox, max_tiles: int, max_zoom: int):
     zoom = max_zoom
     while get_tile_count_at_zoom(extent, zoom) > max_tiles:
         zoom -= 1
-    return [[(x, y, zoom, q, *tile_to_bbox(x, y, zoom)) for x, y, q in row] for row in get_rows_at_zoom(extent, zoom)]
+    return [
+        [(x, y, zoom, q, *tile_to_bbox(x, y, zoom)) for x, y, q in row]
+        for row in get_rows_at_zoom(extent, zoom)
+    ]

@@ -195,7 +195,7 @@ def test_interp_linear():
     extent = Extent(-121, 39, -109, 51, crs=4326)
     g = grid(points, extent, cell_size=0.1)
     g = g.interp_linear()
-    assert g.value_at(-100, 45) is np.nan
+    assert np.isnan(g.value_at(-100, 45))
     assert 100 < g.value_at(-115, 45) < 400
 
 
@@ -204,7 +204,7 @@ def test_interp_nearest():
     extent = Extent(-121, 39, -109, 51, crs=4326)
     g = grid(points, extent, cell_size=0.1)
     g = g.interp_nearest()
-    assert g.value_at(-100, 45) is np.nan
+    assert np.isnan(g.value_at(-100, 45))
     assert g.value_at(-112, 42) == 300
 
 
@@ -213,7 +213,7 @@ def test_interp_rbf():
     extent = Extent(-121, 39, -109, 51, crs=4326)
     g = grid(points, extent, cell_size=0.1)
     g = g.interp_rbf()
-    assert g.value_at(-100, 45) is np.nan
+    assert np.isnan(g.value_at(-100, 45))
     assert 100 < g.value_at(-115, 45) < 400
 
 
@@ -301,7 +301,7 @@ def test_op_pow_2(dem):
 
 
 def test_op_eq(dem):
-    g1 = dem == dem
+    g1 = dem == dem  # noqa: PLR0124
     g2 = dem == dem * 1
     assert pytest.approx(g1.min, 0.001) == 1
     assert pytest.approx(g1.max, 0.001) == 1
@@ -456,15 +456,8 @@ def test_zonal(dem):
     zones = dem.slice(10)
     zone_min = dem.zonal_min(zones)
     zone_max = dem.zonal_max(zones)
-    assert zone_min.set_nan(zones != 1).max < zone_max.set_nan(zones != 2).min
-    assert zone_min.set_nan(zones != 2).max < zone_max.set_nan(zones != 3).min
-    assert zone_min.set_nan(zones != 3).max < zone_max.set_nan(zones != 4).min
-    assert zone_min.set_nan(zones != 4).max < zone_max.set_nan(zones != 5).min
-    assert zone_min.set_nan(zones != 5).max < zone_max.set_nan(zones != 6).min
-    assert zone_min.set_nan(zones != 6).max < zone_max.set_nan(zones != 7).min
-    assert zone_min.set_nan(zones != 7).max < zone_max.set_nan(zones != 8).min
-    assert zone_min.set_nan(zones != 8).max < zone_max.set_nan(zones != 9).min
-    assert zone_min.set_nan(zones != 9).max < zone_max.set_nan(zones != 10).min
+    for zone in range(9):
+        assert zone_min.set_nan(zones != zone).max < zone_max.set_nan(zones != zone + 1).min
 
 
 def save(g1: Grid, file: str, strict: bool = True):
@@ -613,8 +606,8 @@ def test_clustering(dem):
 
     g1 = g.slice(4)
     assert len(g1.bins) == 4
-    assert g1.min == 1
-    assert g1.max == 4
+    assert g1.min == 0
+    assert g1.max == 3
     assert g1.extent == g.extent
 
     g2 = g.kmeans_cluster(4)

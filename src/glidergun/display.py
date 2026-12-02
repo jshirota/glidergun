@@ -1,5 +1,7 @@
+from __future__ import annotations
+
 from collections.abc import Iterable
-from typing import TYPE_CHECKING, Any, Union
+from typing import TYPE_CHECKING, Any
 
 import IPython
 
@@ -13,7 +15,7 @@ if TYPE_CHECKING:
     from matplotlib.animation import ArtistAnimation
 
 
-def get_html(obj: Union[Grid, Stack, "ArtistAnimation", SamResult]):
+def get_html(obj: Grid | Stack | ArtistAnimation | SamResult):
     from matplotlib.animation import ArtistAnimation
 
     if isinstance(obj, ArtistAnimation):
@@ -21,13 +23,22 @@ def get_html(obj: Union[Grid, Stack, "ArtistAnimation", SamResult]):
     if isinstance(obj, SamResult):
         return get_html(obj.highlight())
     n = 100
-    description = "<br />".join(s if len(s) <= n else s[:n] + "..." for s in str(obj).split("|"))
+    description = "<br />".join(
+        s if len(s) <= n else s[:n] + "..." for s in str(obj).split("|")
+    )
     return f'<div><div>{description}</div><img src="{obj.img}" /></div>'
 
 
-def animate(grids: Iterable[Grid | Stack], cmap: ColorMap | Any = "gray", interval: int = 200):
+def animate(
+    grids: Iterable[Grid | Stack], cmap: ColorMap | Any = "gray", interval: int = 200
+):
     return create_animation(
-        [(o.to_array().transpose(1, 2, 0) if isinstance(o, Stack) else o.data) for o in grids], cmap, interval
+        [
+            (o.to_array().transpose(1, 2, 0) if isinstance(o, Stack) else o.data)
+            for o in grids
+        ],
+        cmap,
+        interval,
     )
 
 

@@ -40,7 +40,8 @@ class Mosaic:
             raise ValueError("Inconsistent CRS")
         self.crs = crs_set.pop()
         self.files: dict[str, Extent] = {
-            f: Extent(*array_bounds(p.height, p.width, p.transform), p.crs) for f, p in profiles
+            f: Extent(*array_bounds(p.height, p.width, p.transform), p.crs)
+            for f, p in profiles
         }
         self.blend = blend
         self.extent = Extent(
@@ -70,8 +71,14 @@ class Mosaic:
             logger.info(f"Processing tile {i + 1} of {len(self.files)}...")
             try:
                 if e.intersects(extent):
-                    yield grid(f, extent, index=index, resample_by=resample_by, resampling=resampling)
-            except Exception:
+                    yield grid(
+                        f,
+                        extent,
+                        index=index,
+                        resample_by=resample_by,
+                        resampling=resampling,
+                    )
+            except Exception:  # noqa: BLE001, S110
                 pass
 
     def tiles(
@@ -127,10 +134,22 @@ class Mosaic:
     ):
         try:
             if not index or isinstance(index, int):
-                grids = self._read(extent, index=index or 1, resample_by=resample_by, resampling=resampling)
+                grids = self._read(
+                    extent,
+                    index=index or 1,
+                    resample_by=resample_by,
+                    resampling=resampling,
+                )
                 return mosaic(*(g for g in grids if g), blend=self.blend)
-            return stack([self.clip(extent, index=i, resample_by=resample_by, resampling=resampling) for i in index])
-        except Exception:
+            return stack(
+                [
+                    self.clip(
+                        extent, index=i, resample_by=resample_by, resampling=resampling
+                    )
+                    for i in index
+                ]
+            )
+        except Exception:  # noqa: BLE001
             return None
 
 

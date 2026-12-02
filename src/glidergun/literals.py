@@ -208,9 +208,15 @@ InterpolationKernel = Literal[
     "gaussian",
 ]
 
+
 ResamplingMethod = Literal[
     "average",
     "bilinear",
     "cubic",
     "nearest",
+]
+
+Stac = Literal[
+    "landsat",
+    "sentinel",
 ]

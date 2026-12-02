@@ -12,7 +12,7 @@ def get_crs(crs: int | str | CRS):
     if isinstance(crs, int):
         try:
             return CRS.from_epsg(crs)
-        except Exception:
+        except Exception:  # noqa: BLE001, S110
             pass
         try:
             return CRS.from_string(f"ESRI:{crs}")
@@ -32,7 +32,7 @@ def get_crs(crs: int | str | CRS):
 def get_crs_name(crs: int | str | CRS) -> str:
     try:
         return get_crs(crs).to_wkt().split('"')[1]
-    except Exception:
+    except Exception:  # noqa: BLE001
         return "Unknown"
 
 

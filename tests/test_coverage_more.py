@@ -86,7 +86,10 @@ def test_stac_search_and_iso_helpers(monkeypatch):
         "type": "Feature",
         "stac_version": "1.0.0",
         "id": "item-1",
-        "geometry": {"type": "Polygon", "coordinates": [[[0, 0], [2, 0], [2, 2], [0, 2], [0, 0]]]},
+        "geometry": {
+            "type": "Polygon",
+            "coordinates": [[[0, 0], [2, 0], [2, 2], [0, 2], [0, 0]]],
+        },
         "bbox": [0, 0, 2, 2],
         "properties": {
             "datetime": "2020-01-01T00:00:00Z",
@@ -109,6 +112,7 @@ def test_stac_search_and_iso_helpers(monkeypatch):
     assert isinstance(items[0], ItemBase)
     assert items[0].fully_contains_search_extent is True
     assert items[0].crs.to_epsg() == 4326
+    assert request_payloads[-1]["bbox"] == [0, 0, 1, 1]
     assert "query" not in request_payloads[-1]
 
     feature["properties"] = {

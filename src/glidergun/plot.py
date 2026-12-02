@@ -24,7 +24,9 @@ def with_agg_backend(func):
 
 
 @with_agg_backend
-def create_thumbnail(data, cmap=None, figsize: tuple[float, float] | None = (5, 5)) -> bytes:
+def create_thumbnail(
+    data, cmap=None, figsize: tuple[float, float] | None = (5, 5)
+) -> bytes:
     from matplotlib import pyplot as plt
 
     with BytesIO() as buffer:
@@ -59,6 +61,9 @@ def create_animation(frames: Iterable[ndarray], cmap=None, interval: int = 200):
     figure = plt.figure(figsize=figsize, frameon=False)
     axes = figure.add_axes((0, 0, 1, 1))
     axes.axis("off")
-    artists = [[axes.imshow(array, cmap=cmap, animated=True, aspect="auto")] for array in frames]
+    artists = [
+        [axes.imshow(array, cmap=cmap, animated=True, aspect="auto")]
+        for array in frames
+    ]
     plt.close(figure)
     return ArtistAnimation(figure, artists, interval=interval, blit=True)

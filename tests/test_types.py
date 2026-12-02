@@ -6,6 +6,7 @@ import pytest
 from matplotlib import pyplot as plt
 from rasterio.crs import CRS
 from rasterio.transform import Affine
+from rasterio.warp import transform
 
 from glidergun.types import CellSize, Chart, Extent, GridCore, PointValue
 
@@ -91,6 +92,21 @@ def test_extent_transform_operations():
 
     with pytest.raises(ValueError):
         extent.adjust(6, 6, -6, -6)
+
+
+def test_extent_project_encloses_transformed_edges():
+    extent = Extent(-130, 45, -60, 60)
+    projected = extent.project(3979)
+    xs, ys = transform(
+        extent.crs,
+        projected.crs,
+        [-130, -95, -60, -130, -60],
+        [45, 45, 45, 60, 60],
+    )
+
+    for x, y in zip(xs, ys, strict=True):
+        assert projected.xmin <= x <= projected.xmax
+        assert projected.ymin <= y <= projected.ymax
 
 
 def test_extent_active_map_without_gis(monkeypatch):

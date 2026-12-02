@@ -119,7 +119,7 @@ def test_buffer():
     assert e4 == expected3
     e5 = e1.buffer(-1)
     expected4 = Extent(1, 1, 3, 3, CRS.from_epsg(3857))
-    assert e5 == expected4 == expected4
+    assert e5 == expected4
     try:
         e1.buffer(-3)
     except ValueError as ex:

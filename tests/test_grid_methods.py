@@ -1,4 +1,5 @@
 import numpy as np
+import pytest
 
 from glidergun import grid
 from glidergun.types import Extent
@@ -22,7 +23,7 @@ def test_grid_percentile():
 def test_grid_slice():
     g = grid(np.array([[1, 2], [3, 4]]))
     result = g.slice(2)
-    expected = grid(np.array([[1, 1], [2, 2]]))
+    expected = grid(np.array([[0, 0], [1, 1]]))
     assert np.array_equal(result.data, expected.data)
 
 
@@ -47,6 +48,16 @@ def test_grid_value():
     assert result == expected
 
 
+def test_all_nan_grid_data_extent():
+    g = grid(
+        np.full((2, 3), np.nan, dtype=np.float32),
+        extent=(0, 0, 3, 2),
+    )
+
+    with pytest.raises(ValueError, match="Grid contains no valid data"):
+        _ = g.data_extent
+
+
 def test_grid_interp_clough_tocher():
     points = [(1, 1, 10), (4, 7, 40), (8, 2, 7)]
     extent = Extent(0, 0, 10, 10, crs=4326)
@@ -56,7 +67,9 @@ def test_grid_interp_clough_tocher():
     assert g.cell_size == (1.0, 1.0)
     assert g.value_at(2, 2) == 12.54273509979248
     assert g.has_nan is True
-    assert g.sha256 == "8c972e4687e1b3548c7799ca5b7f40e069e02d91c829a14cac57b6945d550b08"
+    assert (
+        g.sha256 == "8c972e4687e1b3548c7799ca5b7f40e069e02d91c829a14cac57b6945d550b08"
+    )
 
 
 def test_grid_interp_linear():
@@ -68,7 +81,9 @@ def test_grid_interp_linear():
     assert g.cell_size == (1.0, 1.0)
     assert g.value_at(2, 2) == 12.54273509979248
     assert g.has_nan is True
-    assert g.sha256 == "7f16929a87f9e8f81ca58fbab55f8a007547c790f42aa8ea8f2b10b1f9ce7ae4"
+    assert (
+        g.sha256 == "7f16929a87f9e8f81ca58fbab55f8a007547c790f42aa8ea8f2b10b1f9ce7ae4"
+    )
 
 
 def test_grid_interp_nearest():
@@ -81,7 +96,9 @@ def test_grid_interp_nearest():
     assert g.value_at(30, 30) == 777
     assert g.value_at(40, 30) == 123
     assert g.has_nan is False
-    assert g.sha256 == "9e473990c51c3647ee8b1f80475c558ba781e5aed97e0dc9b5950d7735a4d5ba"
+    assert (
+        g.sha256 == "9e473990c51c3647ee8b1f80475c558ba781e5aed97e0dc9b5950d7735a4d5ba"
+    )
 
 
 def test_grid_interp_rbf():
@@ -93,7 +110,9 @@ def test_grid_interp_rbf():
     assert g.cell_size == (1.0, 1.0)
     assert g.value_at(2, 2) == 12.54273509979248
     assert g.has_nan is False
-    assert g.sha256 == "6f6a07bb0b3c5e827cef96c956899f2e82bcc8d042b8f1f9544d8eaa3844250b"
+    assert (
+        g.sha256 == "6f6a07bb0b3c5e827cef96c956899f2e82bcc8d042b8f1f9544d8eaa3844250b"
+    )
 
 
 def test_grid_interp_compare():

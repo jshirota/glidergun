@@ -1,3 +1,5 @@
+from __future__ import annotations
+
 import hashlib
 import os
 import re
@@ -46,18 +48,37 @@ def create_directory_for(file_path: str):
 
 
 def write_to_file(
-    file: str | MemoryFile, driver: str, dtype: DataType, nodata: int | float | None, *grids: "Grid"
+    file: str | MemoryFile,
+    driver: str,
+    dtype: DataType,
+    nodata: float | None,
+    *grids: Grid,
 ) -> None:
     count = len(grids)
     g = grids[0]
     driver = driver or get_driver(file)
-    metadata = {"height": g.height, "width": g.width, "crs": g.crs, "transform": g.transform}
+    metadata = {
+        "height": g.height,
+        "width": g.width,
+        "crs": g.crs,
+        "transform": g.transform,
+    }
     if isinstance(file, str):
         create_directory_for(file)
-        with rasterio.open(file, "w", driver=driver, count=count, dtype=dtype, nodata=nodata, **metadata) as dataset:
+        with rasterio.open(
+            file,
+            "w",
+            driver=driver,
+            count=count,
+            dtype=dtype,
+            nodata=nodata,
+            **metadata,
+        ) as dataset:
             for index, grid in enumerate(grids):
                 dataset.write(grid.data, index + 1)
     elif isinstance(file, MemoryFile):
-        with file.open(driver=driver, count=count, dtype=dtype, nodata=nodata, **metadata) as dataset:
+        with file.open(
+            driver=driver, count=count, dtype=dtype, nodata=nodata, **metadata
+        ) as dataset:
             for index, grid in enumerate(grids):
                 dataset.write(grid.data, index + 1)

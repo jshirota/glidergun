@@ -1,3 +1,5 @@
+from __future__ import annotations
+
 from collections.abc import Callable
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any, cast
@@ -18,7 +20,7 @@ class Focal:
         buffer: int,
         circle: bool,
         max_workers: int,
-    ) -> "Grid":
+    ) -> Grid:
         """Apply a focal operation over a window.
 
         Args:
@@ -30,9 +32,9 @@ class Focal:
         Returns:
             Grid: New grid with focal operation applied.
         """
-        self = cast("Grid", self)
+        self = cast("Grid", self)  # noqa: PLW0642
 
-        def f(g: "Grid") -> "Grid":
+        def f(g: Grid) -> Grid:
             size = 2 * buffer + 1
             mask = _mask(buffer) if circle else np.full((size, size), True)
             array = sliding_window_view(_pad(g.data, buffer), (size, size))
@@ -48,7 +50,7 @@ class Focal:
         circle: bool = False,
         ignore_nan: bool = True,
         max_workers: int = 1,
-    ) -> "Grid":
+    ) -> Grid:
         """Generic focal applying a Python function to each window's flattened values.
 
         Args:
@@ -66,11 +68,13 @@ class Focal:
             values = [n for n in a if not np.isnan(n)] if ignore_nan else list(a)
             return func(values)
 
-        return self.focal(lambda a: np.apply_along_axis(f, 2, a), buffer, circle, max_workers)
+        return self.focal(
+            lambda a: np.apply_along_axis(f, 2, a), buffer, circle, max_workers
+        )
 
     def focal_count(
         self,
-        value: float | int,
+        value: float,
         buffer: int = 1,
         circle: bool = False,
         max_workers: int = 1,
@@ -94,7 +98,9 @@ class Focal:
             max_workers,
         )
 
-    def focal_ptp(self, buffer: int = 1, circle: bool = False, max_workers: int = 1, **kwargs):
+    def focal_ptp(
+        self, buffer: int = 1, circle: bool = False, max_workers: int = 1, **kwargs
+    ):
         """Peak-to-peak (max - min) within each window.
         Args:
             buffer: Window buffer (radius).
@@ -105,7 +111,9 @@ class Focal:
         Returns:
             Grid: Peak-to-peak per window.
         """
-        return self.focal(lambda a: np.ptp(a, axis=2, **kwargs), buffer, circle, max_workers)
+        return self.focal(
+            lambda a: np.ptp(a, axis=2, **kwargs), buffer, circle, max_workers
+        )
 
     def focal_median(
         self,
@@ -270,12 +278,12 @@ class Focal:
         Returns:
             Grid: Grid with NaNs progressively filled.
         """
-        self = cast("Grid", self)
+        self = cast("Grid", self)  # noqa: PLW0642
 
         if not self.has_nan:
             return self.type("float32")
 
-        def f(g: "Grid"):
+        def f(g: Grid):
             n = 0
             while g.has_nan and n <= max_exponent:
                 g = g.is_nan().then(g.focal_mean(2**n, True), g)

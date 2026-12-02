@@ -17,14 +17,23 @@ class SamResult:
     source: Stack
 
     def mask(self, *labels: str) -> Grid:
-        polygons = [(mask.to_polygon(), 1) for mask in self.masks if not labels or mask.label in labels]
+        polygons = [
+            (mask.to_polygon(), 1)
+            for mask in self.masks
+            if not labels or mask.label in labels
+        ]
         return grid(polygons, self.source.extent, cell_size=self.source.cell_size) == 1
 
     def highlight(self, *labels: str) -> Stack:
-        return self.source.each(lambda g: con(self.mask(*labels), g, g / 5)).type("uint8", 0)
+        return self.source.each(lambda g: con(self.mask(*labels), g, g / 5)).type(
+            "uint8", 0
+        )
 
     def to_geojson(self):
-        return FeatureCollection((m.to_polygon(4326), {"label": m.label, "score": m.score}) for m in self.masks)
+        return FeatureCollection(
+            (m.to_polygon(4326), {"label": m.label, "score": m.score})
+            for m in self.masks
+        )
 
     def add_to_map(self, name: str | None = None):
         """Add as a layer to the active map in ArcGIS or QGIS."""
@@ -70,7 +79,10 @@ def sam(
     ios_threshold = 0.5
 
     w, h = stack.cell_size * tile_size
-    tiles = [e.adjust(-w * buffer, -h * buffer, w * buffer, h * buffer) for e in stack.extent.tiles(w, h)]
+    tiles = [
+        e.adjust(-w * buffer, -h * buffer, w * buffer, h * buffer)
+        for e in stack.extent.tiles(w, h)
+    ]
 
     all_masks: list[SamMask] = []
     for i, tile in enumerate(tiles):
@@ -106,21 +118,30 @@ def sam(
             mask = sum(standardize(*[m.mask for m in grouped], extent="union")) > 0
             masks.append(SamMask(label=label, score=score, mask=mask))  # type: ignore
 
-    return SamResult(masks=sorted(masks, key=lambda m: m.score, reverse=True), source=stack)
+    return SamResult(
+        masks=sorted(masks, key=lambda m: m.score, reverse=True), source=stack
+    )
 
 
 def _execute_sam(
-    stack: Stack, *prompt: str, checkpoint_or_hf_token: str | None = None, confidence_threshold: float = 0.5
+    stack: Stack,
+    *prompt: str,
+    checkpoint_or_hf_token: str | None = None,
+    confidence_threshold: float = 0.5,
 ):
     from sam_prompt.model_builder import build_prompt_function
 
-    rgb = np.stack([g.stretch(0, 255).type("uint8", 0).data for g in stack.grids[:3]], axis=-1)
+    rgb = np.stack(
+        [g.stretch(0, 255).type("uint8", 0).data for g in stack.grids[:3]], axis=-1
+    )
     evaluate = build_prompt_function(rgb, confidence_threshold, checkpoint_or_hf_token)
 
     for label in prompt:
         for m, s in evaluate(label):
             g = grid(m, extent=stack.extent)
-            yield SamMask(label=label, score=float(s), mask=g.clip(g.set_nan(0).data_extent))
+            yield SamMask(
+                label=label, score=float(s), mask=g.clip(g.set_nan(0).data_extent)
+            )
 
 
 def _same_object(m1: SamMask, m2: SamMask, ios_threshold: float) -> bool:
@@ -134,6 +155,6 @@ def _same_object(m1: SamMask, m2: SamMask, ios_threshold: float) -> bool:
         if intersection_area == 0:
             return False
         return intersection_area / min(g1.sum, g2.sum) > ios_threshold
-    except Exception as ex:
-        logging.warning(f"Error calculating intersection over smaller: {ex}")
+    except Exception as ex:  # noqa: BLE001
+        logger.warning(f"Error calculating intersection over smaller: {ex}")
         return False

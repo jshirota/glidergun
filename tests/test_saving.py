@@ -8,7 +8,7 @@ import pytest
 import rasterio
 from shapely.geometry import Point
 
-from glidergun import grid, search
+from glidergun import grid, search, stack
 from glidergun.geojson import FeatureCollection
 from glidergun.gis import add_to_map
 from glidergun.io import http_get
@@ -26,7 +26,9 @@ def dem_color():
 
 @pytest.fixture(scope="session")
 def landsat():
-    return search("landsat-c2-l2", [-122.52, 37.70, -122.35, 37.82])[0].get(["red", "green", "blue"], resample_by=10)
+    return search("landsat-c2-l2", [-122.52, 37.70, -122.35, 37.82])[0].get(
+        ["red", "green", "blue"], resample_by=10
+    )
 
 
 def save(obj, file_name):
@@ -40,47 +42,47 @@ def save(obj, file_name):
 
 
 def test_saving_dem_jpg(dem):
-    hash, compress = save(dem, "tests/output/temp/dem.jpg")
+    hash, _ = save(dem, "tests/output/temp/dem.jpg")
     assert hash
 
 
 def test_saving_dem_tif(dem):
-    hash, compress = save(dem, "tests/output/temp/dem.tif")
+    _, compress = save(dem, "tests/output/temp/dem.tif")
     assert compress == "lzw"
 
 
 def test_saving_dem_img(dem):
-    hash, compress = save(dem, "tests/output/temp/dem.img")
+    hash, _ = save(dem, "tests/output/temp/dem.img")
     assert hash == "0834c56700cf1cc3b7155a8ef6e8b922"
 
 
 def test_saving_dem_bil(dem):
-    hash, compress = save(dem, "tests/output/temp/dem.bil")
+    hash, _ = save(dem, "tests/output/temp/dem.bil")
     assert hash == "ce6230320c089d41ddbc8b3f17fd0c0d"
 
 
 def test_saving_dem_color_jpg(dem_color):
-    hash, compress = save(dem_color, "tests/output/temp/dem_color.jpg")
+    hash, _ = save(dem_color, "tests/output/temp/dem_color.jpg")
     assert hash
 
 
 def test_saving_dem_color_tif(dem_color):
-    hash, compress = save(dem_color, "tests/output/temp/dem_color.tif")
+    _, compress = save(dem_color, "tests/output/temp/dem_color.tif")
     assert compress == "lzw"
 
 
 def test_saving_dem_color_img(dem_color):
-    hash, compress = save(dem_color, "tests/output/temp/dem_color.img")
+    hash, _ = save(dem_color, "tests/output/temp/dem_color.img")
     assert hash == "0834c56700cf1cc3b7155a8ef6e8b922"
 
 
 def test_saving_dem_color_bil(dem_color):
-    hash, compress = save(dem_color, "tests/output/temp/dem_color.bil")
+    hash, _ = save(dem_color, "tests/output/temp/dem_color.bil")
     assert hash == "ce6230320c089d41ddbc8b3f17fd0c0d"
 
 
 def test_saving_landsat_jpg(landsat):
-    hash, compress = save(landsat, "tests/output/temp/landsat.jpg")
+    hash, _ = save(landsat, "tests/output/temp/landsat.jpg")
     assert hash
 
 
@@ -102,11 +104,23 @@ def test_saving_landsat_bil(landsat):
     assert compress is None
 
 
+def test_saving_two_band_stack_as_png(tmp_path):
+    g1 = grid(np.array([[1, 2], [3, 4]], dtype="float32"))
+    g2 = grid(np.array([[5, 6], [7, 8]], dtype="float32"))
+    two_band_stack = stack([g1, g2])
+    file_name = tmp_path / "two_band.png"
+
+    with pytest.raises(ValueError, match="Image formats require at least 3 bands"):
+        two_band_stack.save(str(file_name))
+
+
 def test_feature_collection_save_and_update(tmp_path):
     collection = FeatureCollection(((Point(1, 2), {"name": "a"}),))
     filtered = collection.filter(lambda feature: feature.properties["name"] == "a")
     assert len(filtered.features) == 1
-    updated = filtered.update_geometry(lambda geometry: Point(geometry.x + 1, geometry.y))
+    updated = filtered.update_geometry(
+        lambda geometry: Point(geometry.x + 1, geometry.y)
+    )
     assert updated.features[0].geometry.x == 2
 
     bound = collection.bind(lambda feature: (feature,))
@@ -148,7 +162,7 @@ def test_add_to_map_qgis(monkeypatch, tmp_path):
 
     class QgsProcessingUtils:
         @staticmethod
-        def tempFolder():  # noqa: N802 - matches QGIS API
+        def tempFolder():
             return str(tmp_path)
 
     class QgsRasterLayer:
